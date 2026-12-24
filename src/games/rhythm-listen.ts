@@ -1,4 +1,4 @@
-// Listens to a music file and works out where its beats are, so it can be turned into squares.
+// Listens to a music file and works out where its beats are, so it can be turned into bars to tap.
 // It all happens on this device: the song is never sent anywhere.
 import type { Note } from './rhythm-core';
 
@@ -139,7 +139,7 @@ export async function listen(sound: Float32Array, rate: number, tell: (done: num
   const spots: number[] = [];
   for (; at >= 0; at = from[at]) spots.unshift(at);
 
-  // A square goes on each beat, and between beats, wherever the music really does something.
+  // A bar goes on each beat, and between beats, wherever the music really does something.
   const middle = SIZE / 2 / rate;
   const near = Math.max(1, Math.round(fps * 0.045));
   const notes: Note[] = [];
