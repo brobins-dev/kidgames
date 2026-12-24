@@ -20,6 +20,8 @@ export const fromOf = (m: number) => m & 127;
 export const toOf = (m: number) => (m >> 7) & 127;
 export const promoOf = (m: number) => (m >> 14) & 7;
 export const isCastle = (m: number) => !!(m & CASTLE);
+/** The square a taken piece stood on, which is not where a pawn taking "in passing" lands. */
+export const takenAt = (m: number, side: Side) => (m & EP ? toOf(m) + 16 * side : toOf(m));
 export const squareName = (s: number) => 'abcdefgh'[s & 7] + (8 - (s >> 4));
 
 // Which castling rights are lost when a piece leaves or lands on a corner or king square
