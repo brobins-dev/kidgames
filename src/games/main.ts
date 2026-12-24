@@ -11,6 +11,7 @@ const starters: Record<string, () => Promise<{ default: (root: HTMLElement) => v
   'marble-meadow': () => import('./marble-meadow'),
   'tidy-tides': () => import('./tidy-tides'),
   'pixel-patch': () => import('./pixel-patch'),
+  'castle-chess': () => import('./castle-chess'),
 };
 const root = $('#game');
 setupSoundButton();
