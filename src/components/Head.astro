@@ -1,0 +1,18 @@
+---
+import site from '../../content/site.json';
+interface Props { title: string; description: string }
+const { title, description } = Astro.props;
+---
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>{title === site.name ? title : `${title} | ${site.name}`}</title>
+<meta name="description" content={description} />
+<meta property="og:title" content={title} />
+<meta property="og:description" content={description} />
+<meta property="og:type" content="website" />
+<meta name="theme-color" content="#0b5f55" />
+<link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+<link rel="manifest" href="/manifest.webmanifest" />
+<link rel="preload" href="/fonts/grandstander.woff2" as="font" type="font/woff2" crossorigin />
+<script>import '../lib/offline';</script>

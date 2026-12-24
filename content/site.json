@@ -1,5 +1,8 @@
 {
-  "name": "My new site",
-  "setup": true,
-  "nav": [{ "label": "Home", "href": "/" }]
+  "name": "Just PLAY",
+  "setup": false,
+  "nav": [
+    { "label": "Games", "href": "/" },
+    { "label": "For grown-ups", "href": "/grown-ups/" }
+  ]
 }

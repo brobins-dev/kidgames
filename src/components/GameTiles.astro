@@ -1,0 +1,15 @@
+---
+import Tile from './Tile.astro';
+import { games } from '../games/list';
+---
+<ul class="tiles">
+  {games.map((game) => (
+    <li>
+      <a href={`/play/${game.slug}/`}>
+        <Tile slug={game.slug} />
+        <span class="label"><strong>{game.name}</strong> <span>{game.blurb}</span></span>
+      </a>
+    </li>
+  ))}
+</ul>
+<p id="offline-ready" class="small" hidden>✓ Saved on this device. The games work without internet now.</p>

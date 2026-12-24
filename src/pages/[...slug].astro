@@ -1,6 +1,7 @@
 ---
 import { getCollection, render } from 'astro:content';
 import Base from '../layouts/Base.astro';
+import GameTiles from '../components/GameTiles.astro';
 
 // Every .mdoc file in content/ becomes a page: content/about.mdoc -> /about/
 export async function getStaticPaths() {
@@ -15,4 +16,5 @@ const { Content } = await render(entry);
 ---
 <Base title={entry.data.title} description={entry.data.description}>
   <Content />
+  {entry.id === 'index' && <GameTiles />}
 </Base>

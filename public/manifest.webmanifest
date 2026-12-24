@@ -1,0 +1,18 @@
+{
+  "id": "/",
+  "name": "Just PLAY",
+  "short_name": "Just PLAY",
+  "description": "Free games for kids. No ads, no accounts, no tracking.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#d9f2ea",
+  "theme_color": "#0b5f55",
+  "lang": "en",
+  "categories": ["games", "kids", "education"],
+  "icons": [
+    { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "/icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
