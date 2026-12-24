@@ -182,26 +182,34 @@ export function puzzleFrame(root: HTMLElement) {
   return { board, tools, button };
 }
 
-/** Remembers which level comes next, and which are solved (1) or solved with a star (2). */
-export function levelBook(game: string, count: number) {
-  const done = store.get<Record<string, number>>(`${game}:done`, {});
+export const threeStars = (got: number) => '★'.repeat(got) + '☆'.repeat(3 - got);
+/** Remembers which level comes next, and which are solved (1) or solved with a star (2).
+ * With `groups`, levels are listed under those names, `size` to each, and are worth one to three stars instead. */
+export function levelBook(game: string, count: number, groups?: { names: string[]; size: number }) {
+  const single = store.get<Record<string, number>>(`${game}:done`, {});
+  const key = groups ? `${game}:stars` : `${game}:done`;
+  // A star from before there were three was for the fewest turns, so it's worth all three.
+  const done = groups ? store.get<Record<string, number>>(key, Object.fromEntries(Object.entries(single).map(([i, s]) => [i, s === 2 ? 3 : 1]))) : single;
   return {
     done,
     first: Math.min(count - 1, Math.max(0, store.get(`${game}:level`, 0))),
     open: (i: number) => store.set(`${game}:level`, i),
-    solve(i: number, star: boolean) {
-      done[i] = Math.max(done[i] ?? 0, star ? 2 : 1);
-      store.set(`${game}:done`, done);
+    solve(i: number, star: boolean | number) {
+      done[i] = Math.max(done[i] ?? 0, typeof star === 'number' ? star : star ? 2 : 1);
+      store.set(key, done);
       if (i < count - 1) store.set(`${game}:level`, i + 1);
     },
     pick(current: number, about: string, load: (i: number) => void) {
       if (popupOpen()) return;
-      const list = el('div', 'levels');
+      const all = el('div');
+      let list = el('div', 'levels');
+      if (!groups) all.append(list);
       for (let i = 0; i < count; i++) {
+        if (groups && i % groups.size === 0) all.append(el('h3', '', groups.names[i / groups.size]), (list = el('div', 'levels')));
         const state = done[i] ?? 0;
         const b = el('button', state ? 'done' : '', String(i + 1));
-        b.append(el('small', '', state === 2 ? '★' : state ? '✓' : ' '));
-        b.setAttribute('aria-label', `Level ${i + 1}${state === 2 ? ', star' : state ? ', solved' : ''}`);
+        b.append(el('small', '', groups ? threeStars(state) : state === 2 ? '★' : state ? '✓' : ' '));
+        b.setAttribute('aria-label', `Level ${i + 1}${groups ? (state ? `, ${state} of 3 stars` : '') : state === 2 ? ', star' : state ? ', solved' : ''}`);
         if (i === current) b.setAttribute('aria-current', 'true');
         b.addEventListener('click', () => {
           $<HTMLDialogElement>('#popup').close();
@@ -209,7 +217,12 @@ export function levelBook(game: string, count: number) {
         });
         list.append(b);
       }
-      popup('Pick a level', [about, list], [{ label: 'Back to the game', run: () => {} }]);
+      popup('Pick a level', [about, all], [{ label: 'Back to the game', run: () => {} }]);
+      if (!groups) return;
+      // It's a long list, so open it at the level being played.
+      const here = $('[aria-current]', all);
+      here.focus();
+      here.scrollIntoView({ block: 'center' });
     },
     /** The pop-up after a level: on to the next one, or have another go. */
     won(i: number, title: string, body: (string | Node)[], load: (i: number) => void) {
@@ -262,10 +275,10 @@ export function shape(tag: string, attrs: Record<string, string | number>, ...ch
   return node;
 }
 
-export function circle(c: CanvasRenderingContext2D, x: number, y: number, r: number, fill: string) {
+export function circle(c: CanvasRenderingContext2D, x: number, y: number, r: number, fill: string | CanvasGradient) {
   oval(c, x, y, r, r, fill);
 }
-export function oval(c: CanvasRenderingContext2D, x: number, y: number, rx: number, ry: number, fill: string, turn = 0) {
+export function oval(c: CanvasRenderingContext2D, x: number, y: number, rx: number, ry: number, fill: string | CanvasGradient, turn = 0) {
   c.beginPath();
   c.ellipse(x, y, rx, ry, turn, 0, 7);
   c.fillStyle = fill;

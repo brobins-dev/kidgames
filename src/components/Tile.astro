@@ -20,16 +20,27 @@ const { slug } = Astro.props;
   )}
   {slug === 'lantern-path' && (
     <g>
-      <rect width="400" height="300" fill="#2b2a5a" />
-      <path d="M0 236Q90 196 190 232T400 214V300H0Z" fill="#1f1e45" />
-      <g fill="#fff" fill-opacity=".7"><circle cx="40" cy="40" r="3" /><circle cx="150" cy="28" r="2.5" /><circle cx="236" cy="60" r="3" /><circle cx="368" cy="34" r="2.5" /><circle cx="330" cy="92" r="2" /><circle cx="90" cy="86" r="2" /></g>
-      <g fill="none" stroke="#ffd257" stroke-linejoin="round"><path d="M62 226V120H270V176" stroke-opacity=".3" stroke-width="30" /><path d="M62 226V120H270V176" stroke="#fff0a8" stroke-width="10" /></g>
-      <g stroke-linecap="round"><path d="M34 148L90 92M242 92L298 148" stroke="#5a6fd0" stroke-width="24" /><path d="M34 148L90 92M242 92L298 148" stroke="#d6e6ff" stroke-width="11" /></g>
-      <path d="M38 222H86L98 262H26Z" fill="#ff7a59" /><rect x="34" y="250" width="56" height="34" rx="12" fill="#d9573a" />
-      <circle cx="270" cy="212" r="78" fill="#ffd257" fill-opacity=".28" />
-      <path d="M248 164q22-34 44 0" fill="none" stroke="#ff9d3f" stroke-width="8" />
-      <path d="M232 182H308L320 256H220Z" fill="#fff0a8" /><path d="M270 194q28 30 0 52q-28-22 0-52Z" fill="#ff9d3f" />
-      <path d="M230 162H310L318 184H222ZM216 254H324V274H216Z" fill="#d9573a" />
+      <rect width="400" height="300" fill="#24327c" />
+      <circle cx="352" cy="40" r="21" fill="#fdf6df" /><circle cx="344" cy="35" r="5" fill="#ece0bd" /><circle cx="359" cy="47" r="4" fill="#ece0bd" />
+      <g fill="#fff" fill-opacity=".8"><circle cx="34" cy="34" r="2.5" /><circle cx="118" cy="20" r="2" /><circle cx="200" cy="38" r="2.5" /><circle cx="284" cy="18" r="2" /></g>
+      <rect x="-20" y="66" width="440" height="260" fill="#a9b3d6" /><rect x="-20" y="76" width="440" height="250" fill="#2f5d5a" />
+      <g fill="#376a62">{[0, 1, 2, 3, 4, 5, 6, 7].map((k) => <rect x={4 + (k % 4) * 100} y={80 + Math.floor(k / 4) * 112} width="92" height="104" rx="12" />)}</g>
+      <path d="M50 244V132H250" fill="none" stroke="#7fce5f" stroke-opacity=".3" stroke-width="112" stroke-linejoin="round" stroke-linecap="round" /><path d="M50 244V132H250" fill="none" stroke="#a5e06d" stroke-opacity=".55" stroke-width="66" stroke-linejoin="round" />
+      <circle cx="250" cy="150" r="128" fill="#7fce5f" fill-opacity=".45" /><circle cx="250" cy="150" r="96" fill="#d9ef86" fill-opacity=".5" />
+      <g stroke="#4f9a4a" stroke-width="4" stroke-linecap="round"><path d="M140 224l-6-14M146 224V206M152 224l6-14M352 262l-6-14M358 262V244M364 262l6-14" /></g>
+      <g fill="#ffd1e3"><circle cx="160" cy="258" r="6" /><circle cx="171" cy="258" r="6" /><circle cx="165" cy="249" r="6" /><circle cx="166" cy="266" r="6" /><circle cx="334" cy="108" r="6" /><circle cx="345" cy="108" r="6" /><circle cx="339" cy="99" r="6" /><circle cx="340" cy="116" r="6" /></g><g fill="#f5a623"><circle cx="166" cy="258" r="4.5" /><circle cx="340" cy="108" r="4.5" /></g>
+      <circle cx="50" cy="135" r="42" fill="#9a6a1f" /><circle cx="50" cy="131" r="42" fill="#f2c25a" /><circle cx="50" cy="131" r="35" fill="#e9b75c" />
+      <g fill="none" stroke-linejoin="round" stroke-linecap="round"><path d="M50 230V132H226" stroke="#ffbe32" stroke-width="17" /><path d="M50 230V132H226" stroke="#fffbe6" stroke-width="8" /></g>
+      <g stroke-linecap="round"><path d="M24 157L76 105" stroke="#231b47" stroke-width="19" /><path d="M25 156L75 106" stroke="#cfe0ff" stroke-width="11" /><path d="M29 149L62 116" stroke="#fff" stroke-width="4" /></g><g fill="#ffd76e" stroke="#231b47" stroke-width="3.5"><circle cx="24" cy="157" r="7" /><circle cx="76" cy="105" r="7" /></g>
+      <circle cx="50" cy="266" r="38" fill="#7a78a8" /><g stroke="#231b47" stroke-width="5" stroke-linejoin="round"><path d="M35 262L24 232H76L65 262Z" fill="#f0a93a" /><rect x="31" y="258" width="38" height="36" rx="14" fill="#e2583a" /></g><ellipse cx="50" cy="232" rx="24" ry="5" fill="#fffbe0" />
+      <g stroke="#231b47" stroke-width="6" stroke-linejoin="round" stroke-linecap="round">
+        <path d="M236 80a14 14 0 0 1 28 0M250 218V240" fill="none" /><circle cx="250" cy="230" r="6" fill="#ff6a4d" />
+        <path d="M228 92C186 102 186 196 228 208H272C314 196 314 102 272 92Z" fill="#ffc04a" /><path d="M234 98C206 112 206 188 234 202H266C294 188 294 112 266 98Z" fill="#ffe68c" stroke="none" />
+        <g fill="none" stroke="#ff9a3a" stroke-width="3.5" stroke-opacity=".8"><path d="M205 122Q250 132 295 122M199 150Q250 161 301 150M205 178Q250 189 295 178" /></g>
+        <path d="M250 122Q276 156 250 178Q224 156 250 122Z" fill="#ff7a1f" stroke="none" /><ellipse cx="250" cy="163" rx="6" ry="10" fill="#fff3b0" stroke="none" />
+        <rect x="220" y="80" width="60" height="14" rx="6" fill="#ffc94d" /><rect x="220" y="205" width="60" height="13" rx="6" fill="#ffc94d" />
+      </g>
+      <g fill="#eaffb0"><circle cx="118" cy="92" r="3.5" /><circle cx="372" cy="176" r="3.5" /><circle cx="188" cy="246" r="3" /></g>
     </g>
   )}
   {slug === 'number-orchard' && (
