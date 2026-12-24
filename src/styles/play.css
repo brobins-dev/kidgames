@@ -324,6 +324,34 @@
 #popup .swap button { background: #e2efec; }
 #popup .swap [aria-pressed='true'] { background: #2f5d62; color: #fff; }
 
+/* Rhythm Road */
+.rhythm-road { background: #1c1330; }
+.rhythm-road :focus-visible { outline-color: #ffc83d; }
+.pause { display: none; position: absolute; top: 0.9rem; right: max(0.75rem, env(safe-area-inset-right)); width: 3rem; height: 3rem; padding: 0; border: 0; border-radius: 1rem; background: rgb(20 12 40 / 0.75); color: #fff; }
+.playing .pause { display: grid; place-items: center; }
+.pause svg { width: 1.6rem; fill: none; stroke: currentColor; stroke-width: 4; stroke-linecap: round; }
+.songs { position: absolute; inset: 0; overflow-y: auto; padding: 1rem max(0.75rem, env(safe-area-inset-right)) 2rem max(0.75rem, env(safe-area-inset-left)); background: linear-gradient(#2b1a4e, #1c1330); color: #fff; }
+.songs[hidden] { display: none; }
+.songs > * { width: 100%; max-width: 60rem; margin-inline: auto; }
+.songs .swap { max-width: 24rem; }
+.songs .swap button { flex: 1; background: #46327a; color: #fff; }
+.songs .swap [aria-pressed='true'] { background: #ffc83d; color: var(--ink); }
+.songs h2 { margin-block: 1.25rem 0.6rem; font-size: 1.35rem; }
+.songs p { margin-block: 0.75rem 0; font-size: 1rem; }
+.shelf { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr)); gap: 0.6rem; }
+.song { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 0 0.6rem; width: 100%; min-height: 4.25rem; padding: 0.6rem 1rem; border: 2px solid rgb(255 255 255 / 0.22); border-radius: 1.1rem; background: #35245f; color: #fff; text-align: left; }
+.song strong { font: 700 1.15rem/1.2 Grandstander, sans-serif; }
+.song span { grid-column: 1; font-size: 0.95rem; }
+.song small { grid-area: 1 / 2 / 3 / 3; color: #ffc83d; font-size: 1.15rem; letter-spacing: 0.05em; }
+.song:not(.add) { border-left: 0.75rem solid var(--to); }
+.song.add { border-style: dashed; background: #24183f; }
+.own { display: flex; gap: 0.4rem; min-width: 0; }
+.own .song { min-width: 0; }
+.own strong { overflow-wrap: anywhere; }
+.bin { flex: none; width: 3rem; border: 0; border-radius: 1.1rem; background: #46327a; color: #fff; font-size: 1.5rem; }
+#popup .stars { color: #b87a00; font-size: 2.6rem; line-height: 1; letter-spacing: 0.1em; }
+#popup progress { width: 100%; height: 1.2rem; margin-top: 0.5rem; accent-color: #0b5f55; }
+
 /* Small phones */
 @media (max-width: 400px) {
   .play .tools { gap: 0.4rem; padding: 0 0.4rem 0.6rem; }

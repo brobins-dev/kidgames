@@ -1,5 +1,5 @@
 // Every game on the site, in the order of the home page tiles.
-// To add one: a file in src/games/, a picture in src/components/Tile.astro, and a line here.
+// To add one: a file in src/games/, a picture in src/components/Tile.astro, a line in src/games/main.ts, and a line here.
 export const games = [
   { slug: 'puddle-hopper', name: 'Puddle Hopper', blurb: 'Hop across the lily pads', description: 'Help an orange frog hop across ponds of drifting lily pads. A free game with no ads.' },
   { slug: 'lantern-path', name: 'Lantern Path', blurb: 'Bounce the light', description: 'Turn mirrors to bounce light to every lantern. 30 free puzzles with no ads.' },
@@ -12,4 +12,5 @@ export const games = [
   { slug: 'tidy-tides', name: 'Tidy Tides', blurb: 'Sort the sea treasure', description: 'Sort shells, starfish and pearls into matching jars. 30 free puzzles with no ads.' },
   { slug: 'pixel-patch', name: 'Pixel Patch', blurb: 'Find the hidden picture', description: 'Use the number clues to uncover hidden pictures. 22 free puzzles with no ads.' },
   { slug: 'castle-chess', name: 'Castle Chess', blurb: 'Play against the computer', description: 'Play real chess against eight computer opponents, from a gentle Duckling to a fierce Dragon. Free, with no ads.' },
+  { slug: 'rhythm-road', name: 'Rhythm Road', blurb: 'Tap along to the music', description: 'Tap the squares in time to ten tunes, or play along to a song you own. A free music game with no ads.' },
 ] as const;
