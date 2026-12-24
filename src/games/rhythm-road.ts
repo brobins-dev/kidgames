@@ -1,4 +1,4 @@
-import { chart, fullLives, judge, LEVELS, onBar, PERFECT, REACH, SLACK, squares, starsFor, type Chart, type Tile } from './rhythm-core';
+import { chart, fullLives, judge, LEVELS, onBar, SLACK, squares, starsFor, type Chart, type Tile } from './rhythm-core';
 import { drawLives, drawRoad, LANES, lifeAt, place, spot, under, yOf, type Place } from './rhythm-art';
 import { listen } from './rhythm-listen';
 import { shelf, type Own } from './rhythm-shelf';
@@ -6,10 +6,12 @@ import { songs, type Song } from './rhythm-songs';
 import { Band } from './rhythm-sound';
 import { $, circle, drawingLoop, el, hud, plural, popup, popupOpen, say, shape, soundIsOn, speaker, store } from './shared';
 
-const LANE_KEYS: Record<string, number> = {
-  ArrowLeft: 0, ArrowDown: 1, ArrowUp: 1, ArrowRight: 2, KeyA: 0, KeyS: 1, KeyD: 2, KeyJ: 0, KeyK: 1, KeyL: 2, Digit1: 0, Digit2: 1, Digit3: 2, Space: 1,
+/** The keys for each lane, when there are three lanes and when there are four. */
+const KEYS: Record<number, Record<string, number>> = {
+  3: { ArrowLeft: 0, ArrowDown: 1, ArrowUp: 1, ArrowRight: 2, KeyA: 0, KeyS: 1, KeyD: 2, KeyJ: 0, KeyK: 1, KeyL: 2, Digit1: 0, Digit2: 1, Digit3: 2, Space: 1 },
+  4: { ArrowLeft: 0, ArrowDown: 1, ArrowUp: 2, ArrowRight: 3, KeyA: 0, KeyS: 1, KeyD: 2, KeyF: 3, Digit1: 0, Digit2: 1, Digit3: 2, Digit4: 3 },
 };
-const HOW = 'Tap the bars, best of all on the line. Hold the long ones. Slide where they bend.';
+const HOW = 'Tap the bars before they get away. Hold the long ones. Slide where they bend.';
 const MAX_MINUTES = 10;
 
 type Track = { id: string; name: string; sky: [string, string]; song?: Song; own?: Own };
@@ -40,7 +42,7 @@ export default function start(root: HTMLElement) {
   let player: { source: AudioBufferSourceNode; gain: GainNode } | undefined;
   let offset: number | undefined; // the sound clock when the song's time was 0
   let lag = 0; // how long sound takes to reach the ears
-  /** Where each finger or key is: its lane, and how far along the road. */
+  /** Where each finger or key is: its lane, and how far along it. */
   const fingers = new Map<string, { lane: number; z: number }>();
   let score = 0;
   let streak = 0;
@@ -49,11 +51,11 @@ export default function start(root: HTMLElement) {
   let lives = fullLives();
   let lifeChange = 0; // fades from -1 after losing a star, or from 1 after winning one back
   let count = '';
-  const glow = [0, 0, 0];
-  const sing = [0, 0, 0];
+  const glow = [0, 0, 0, 0];
+  const sing = [0, 0, 0, 0];
   let sparks: { x: number; y: number; vx: number; vy: number; age: number; fill: string }[] = [];
   let words: { text: string; lane: number; z: number; age: number; fill: string }[] = [];
-  let where: Place = place(1, 1);
+  let where: Place = place(1, 1, LEVELS[level]);
 
   // ---- the page
   const canvas = el('canvas');
@@ -83,7 +85,7 @@ export default function start(root: HTMLElement) {
     track = undefined;
     root.classList.remove('playing');
     list.hidden = false;
-    $('#howto').textContent = mouse.matches ? `${HOW} The left, down and right arrow keys work too.` : HOW;
+    $('#howto').textContent = mouse.matches ? `${HOW} The arrow keys work too.` : HOW;
     const total = Object.values(best).reduce((sum, b) => sum + b.stars, 0);
     hud(`♪ ${total}`);
     const speeds = el('div', 'swap');
@@ -196,7 +198,7 @@ export default function start(root: HTMLElement) {
   }
 
   // ---- playing
-  const beatLength = () => (track?.song ? 60 / track.song.bpm : 0.5);
+  const beatLength = () => (track?.song ? 60 / track.song.bpm / LEVELS[level].tempo : 0.5);
   function begin() {
     const t = track!;
     const rules = LEVELS[level];
@@ -207,7 +209,7 @@ export default function start(root: HTMLElement) {
     words = [];
     list.hidden = true;
     root.classList.add('playing');
-    canvas.setAttribute('aria-label', `${t.name}. A road with three lanes of bars coming towards you`);
+    canvas.setAttribute('aria-label', `${t.name}. ${rules.lanes} lanes of bars coming down the screen`);
     say(`${t.name}. Get ready`);
     run(-Math.max(beatLength() * 4, rules.ahead) - 0.3);
   }
@@ -282,8 +284,8 @@ export default function start(root: HTMLElement) {
     showScore();
   }
 
-  /** When a bar slides off the bottom of the screen, counted from when it crossed the line. */
-  const over = () => -where.end * LEVELS[level].ahead;
+  /** How long after its note was due a bar has slid right off the bottom of the screen. */
+  const over = () => (-where.end + where.tall / 2 / (where.due - where.top)) * LEVELS[level].ahead;
   const cheer = (text: string, lane: number, z: number, fill = '#fff') => {
     if (words.some((w) => w.text === text && w.text === 'Great hold!' && w.age < 0.1)) return; // once is enough for a pair
     words = words.filter((w) => w.lane !== lane);
@@ -299,33 +301,36 @@ export default function start(root: HTMLElement) {
     }
   }
 
-  /** The bar a finger means: the one it's touching, or else the one closest to the line. Keys have no `y`. */
+  /** The bar a finger means: the one it's touching, or only just missed. For a key, which has no `y`, it's the lowest one in the lane. */
   function meant(lane: number, now: number, z: number, y?: number) {
     const { ahead } = LEVELS[level];
-    const free = chartNow.tiles.filter((t) => (t.state === 'hit' ? onBar(t, lane, now + z * ahead) : t.lane === lane) && !t.by && !t.done && (t.state === 'coming' || (t.state === 'hit' && t.hold)) && t.time - now < ahead && now < t.time + t.hold + over());
-    const nearest = (far: (t: Tile) => number, most: number) => {
-      let pick: Tile | undefined;
-      for (const t of free) if (far(t) <= most && (!pick || far(t) < far(pick))) pick = t;
-      return pick;
-    };
-    const touching = y === undefined ? undefined : nearest((t) => {
-      const head = yOf(where, (t.time - now) / ahead);
-      const tail = yOf(where, (t.time + t.hold - now) / ahead);
-      return Math.max(0, tail - y, y - head);
-    }, Math.max(38, where.wide * 0.16));
-    const close = touching ?? nearest((t) => Math.max(0, t.time - now, now - t.time - t.hold), REACH);
-    // A key can also catch one that is on its way off the screen.
-    return close ?? (y === undefined ? nearest((t) => (t.time > now ? Infinity : now - t.time - t.hold), over()) : undefined);
+    const free = chartNow.tiles.filter((t) => {
+      if (t.by || t.done || t.time - now > ahead || now > t.time + t.hold + over()) return false;
+      if (t.state === 'coming') return t.lane === lane;
+      // A long one that was let go can be picked up again.
+      return t.state === 'hit' && t.hold > 0 && onBar(t, lane, now + (y === undefined ? t.grip! : z) * ahead) && now < t.time + t.hold - (y === undefined ? t.grip! * ahead : -over());
+    });
+    if (y === undefined) return free[0];
+    const half = where.tall / 2;
+    let pick: Tile | undefined;
+    let least = Math.max(36, ((where.due - where.top) / ahead) * 0.14); // a bar moves on a little while a finger comes down
+    for (const t of free) {
+      const far = Math.max(0, yOf(where, (t.time + t.hold - now) / ahead) - half - y, y - yOf(where, (t.time - now) / ahead) - half);
+      if (far < least || (!far && !pick)) [pick, least] = [t, far];
+    }
+    return pick;
   }
 
   function press(lane: number, finger: string, z = 0, y?: number) {
     if (going !== 'yes' || popupOpen()) return;
     const now = heardTime();
     const { ahead } = LEVELS[level];
-    fingers.set(finger, { lane, z });
+    const put = (at: number) => fingers.set(finger, { lane, z: (z = at) });
+    put(z);
     // Following a slide with another finger, or the next key along
-    const slide = chartNow.tiles.find((t) => t.by && t.turn && lane === t.to && Math.abs(now + z * ahead - t.time - t.turn) < SLACK + 0.2);
+    const slide = chartNow.tiles.find((t) => t.by && t.turn && lane === t.to && Math.abs(now + (y === undefined ? t.grip! : z) * ahead - t.time - t.turn) < SLACK + 0.2);
     if (slide) {
+      if (y === undefined) put(slide.grip!);
       slide.by = finger;
       slide.until = Math.max(slide.time + slide.hold - z * ahead, now + 0.1);
       return;
@@ -335,25 +340,28 @@ export default function start(root: HTMLElement) {
       if (level === 2 && now > 0) breakStreak(); // no tapping everywhere at once on Hard
       return;
     }
+    const at = Math.min(1, Math.max(where.end, (tile.time - now) / ahead));
+    if (y === undefined) put(tile.grip ?? at); // a key holds from wherever the bar is
     if (tile.hold) {
-      // Hold until the end of the bar reaches the finger, wherever on the road that is.
+      // Hold until the end of the bar reaches the finger, wherever on the screen that is.
       tile.by = finger;
+      tile.grip = z;
       tile.until = Math.max(tile.time + tile.hold - z * ahead, now + 0.1);
     }
     if (tile.state === 'hit') return; // picking a long one up again
     tile.state = 'hit';
+    tile.at = now;
     hits++;
     streak++;
     longest = Math.max(longest, streak);
-    const perfect = Math.abs(tile.time - now) <= PERFECT;
-    score += (perfect ? 100 : 60) * (1 + power());
+    score += 100 * (1 + power());
     glow[lane] = sing[lane] = 1;
-    const at = Math.min(1, Math.max(where.end, (tile.time - now) / ahead));
-    cheer(perfect ? 'Perfect!' : 'Good!', lane, at, perfect ? '#ffe37a' : '#fff');
-    burst(lane, at, perfect ? 14 : 8);
+    if (streak % 10 === 0) cheer(`${streak} in a row!`, lane, at, '#ffe37a');
+    burst(lane, at, 10);
     if (streak % 25 === 0) say(`${streak} in a row`);
     const sound = speaker2();
-    // Tapped early, the note waits for the line, so the tune always stays in time.
+    // Tapped early, the note waits until it's due, so the tune always stays in time. The pop comes straight away.
+    if (sound) band?.pop();
     if (sound && band && offset !== undefined && track?.song) band.lead(track.song.voice, tile.midi, Math.max(sound.currentTime, offset + tile.time), tile.len);
     player?.gain.gain.setTargetAtTime(0.9, sound?.currentTime ?? 0, 0.03);
     showScore();
@@ -400,7 +408,7 @@ export default function start(root: HTMLElement) {
       e.preventDefault(); // or the same press would close the pop-up again
       return pause();
     }
-    const lane = LANE_KEYS[e.code];
+    const lane = KEYS[LEVELS[level].lanes][e.code];
     if (lane === undefined || (e.code === 'Space' && (e.target as Element).closest?.('button, a'))) return;
     e.preventDefault();
     if (!e.repeat) press(lane, e.code);
@@ -475,10 +483,10 @@ export default function start(root: HTMLElement) {
   // ---- every frame
   drawingLoop(canvas, (c, w, h, dt) => {
     if (!track) return;
-    where = place(w, h);
+    const rules = LEVELS[level];
+    where = place(w, h, rules);
     if (going === 'yes') keepTime();
     const now = heardTime();
-    const rules = LEVELS[level];
     if (going === 'yes') {
       let left = 0;
       for (const t of chartNow.tiles) {
@@ -488,7 +496,7 @@ export default function start(root: HTMLElement) {
           if (now < t.time + t.hold + over()) continue;
           t.state = 'missed';
           breakStreak();
-          cheer('Missed', t.lane, where.end * 0.75, '#cfc8e6');
+          cheer('Missed', t.lane, where.end * 0.7, '#cfc8e6');
           const sound = speaker2();
           if (sound) player?.gain.gain.setTargetAtTime(0.4, sound.currentTime, 0.05); // the song dips until the next hit
         } else if (t.by) {
@@ -511,7 +519,7 @@ export default function start(root: HTMLElement) {
             showScore();
           }
           if (now >= t.until!) heldToTheEnd(t);
-        } else if (t.state === 'hit' && !t.hold && t.time <= now && t.time > now - dt) glow[t.lane] = sing[t.lane] = 1; // tapped early, and now it sings
+        } else if (t.state === 'hit' && !t.hold && t.time <= now && t.time > now - dt) sing[t.lane] = 1; // tapped early, and now it's sung
       }
       countLives();
       if (going === 'yes' && now >= chartNow.length && (!left || now > chartNow.length + 2)) finish();
@@ -523,7 +531,7 @@ export default function start(root: HTMLElement) {
     count = ticks ? ['', '1', '2', '3', 'Ready?'][ticks] : '';
     if (going !== 'paused') for (const set of [glow, sing]) set.forEach((g, i) => (set[i] = Math.max(0, g - dt * (set === glow ? 4 : 3))));
     drawRoad(c, where, {
-      time: now, ahead: rules.ahead, tiles: chartNow.tiles, beats: chartNow.beats, glow, sing,
+      time: now, ahead: rules.ahead, tiles: chartNow.tiles, glow, sing, grips: chartNow.tiles.flatMap((t) => (t.by && !t.off && fingers.get(t.by)) || []),
       beat: Math.min(1, Math.max(0, (now - from) / (to - from || 1))), power: power(), calm: calm.matches, keys: mouse.matches, sky: track.sky,
     });
 
@@ -551,10 +559,12 @@ export default function start(root: HTMLElement) {
     for (const x of words) {
       const { x: at, y, r } = spot(where, x.lane, x.z);
       c.globalAlpha = Math.min(1, (0.45 - x.age) * 6);
-      write(x.text, at, y - r * 0.9 - (calm.matches ? 0 : x.age * 40), Math.min(26, Math.max(17, r * 0.42)), x.fill);
+      c.font = `800 ${Math.min(26, Math.max(17, r * 0.4))}px Grandstander, sans-serif`;
+      const half = c.measureText(x.text).width / 2 + 6;
+      write(x.text, Math.min(w - half, Math.max(half, at)), y - r * 0.9 - (calm.matches ? 0 : x.age * 40), Math.min(26, Math.max(17, r * 0.4)), x.fill);
     }
     c.globalAlpha = 1;
-    if (count) write(count, w / 2, where.top + (where.hit - where.top) * 0.55, Math.min(90, h * 0.15), '#fff');
+    if (count) write(count, w / 2, where.top + (h - where.top) * 0.45, Math.min(90, h * 0.15), '#fff');
     // How far through the song we are
     c.fillStyle = 'rgba(0,0,0,.35)';
     c.fillRect(0, 0, w, 6);

@@ -100,6 +100,12 @@ export class Band {
     source.start(at, Math.random() * 0.4, fade + 0.05);
   }
 
+  /** A soft pop, straight away, for every bar that's tapped. */
+  pop() {
+    const at = this.ctx.currentTime;
+    const osc = this.wave('sine', 520, at, at + 0.05, this.shape(at, 0.002, 0.09, 0.03, at + 0.05));
+    osc.frequency.exponentialRampToValueAtTime(260, at + 0.05);
+  }
   /** One note of the tune. */
   lead(voice: Voice, midi: number, at: number, len: number, share = 1) {
     const { waves, bright, fade, attack, loud } = VOICES[voice];
