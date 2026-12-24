@@ -4,6 +4,13 @@ const starters: Record<string, () => Promise<{ default: (root: HTMLElement) => v
   'puddle-hopper': () => import('./puddle-hopper'),
   'lantern-path': () => import('./lantern-path'),
   'number-orchard': () => import('./number-orchard'),
+  'comet-courier': () => import('./comet-courier'),
+  'burrow-builders': () => import('./burrow-builders'),
+  'echo-birds': () => import('./echo-birds'),
+  'word-garden': () => import('./word-garden'),
+  'marble-meadow': () => import('./marble-meadow'),
+  'tidy-tides': () => import('./tidy-tides'),
+  'pixel-patch': () => import('./pixel-patch'),
 };
 const root = $('#game');
 setupSoundButton();

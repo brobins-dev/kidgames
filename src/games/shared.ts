@@ -71,7 +71,7 @@ export function el<K extends keyof HTMLElementTagNameMap>(tag: K, className = ''
   return node;
 }
 
-export const hud = (...items: string[]) => $('#hud').replaceChildren(...items.map((t) => el('span', '', t)));
+export const hud = (...items: string[]) => $('#hud').replaceChildren(...items.map((t) => el('span', /[♥♡]/.test(t) ? 'hearts' : '', t)));
 
 interface Choice { label: string; run: () => void }
 /** A pop-up. The first choice is the big button, and what Escape does. */
@@ -139,3 +139,128 @@ export function onKeys(run: (key: string) => void) {
     if (!e.repeat || key !== 'go') run(key);
   });
 }
+
+/** Which direction keys are being held down right now, for steering games. */
+export function heldKeys() {
+  const held = new Set<string>();
+  addEventListener('keydown', (e) => {
+    const key = KEYS[e.code];
+    if (key && key !== 'go' && !popupOpen() && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      held.add(key);
+      e.preventDefault();
+    }
+  });
+  addEventListener('keyup', (e) => held.delete(KEYS[e.code]));
+  addEventListener('blur', () => held.clear());
+  return held;
+}
+
+/** The layout shared by the puzzle games: a board, with a row of buttons under it. */
+export function puzzleFrame(root: HTMLElement) {
+  root.classList.add('puzzle');
+  const area = el('div', 'board-area');
+  const board = el('div', 'board');
+  const tools = el('div', 'tools');
+  area.append(board);
+  root.append(area, tools);
+  const button = (label: string, run: () => void) => {
+    const b = el('button', 'plain', label);
+    b.addEventListener('click', run);
+    tools.append(b);
+    return b;
+  };
+  return { board, tools, button };
+}
+
+/** Remembers which level comes next, and which are solved (1) or solved with a star (2). */
+export function levelBook(game: string, count: number) {
+  const done = store.get<Record<string, number>>(`${game}:done`, {});
+  return {
+    done,
+    first: Math.min(count - 1, Math.max(0, store.get(`${game}:level`, 0))),
+    open: (i: number) => store.set(`${game}:level`, i),
+    solve(i: number, star: boolean) {
+      done[i] = Math.max(done[i] ?? 0, star ? 2 : 1);
+      store.set(`${game}:done`, done);
+      if (i < count - 1) store.set(`${game}:level`, i + 1);
+    },
+    pick(current: number, about: string, load: (i: number) => void) {
+      if (popupOpen()) return;
+      const list = el('div', 'levels');
+      for (let i = 0; i < count; i++) {
+        const state = done[i] ?? 0;
+        const b = el('button', state ? 'done' : '', String(i + 1));
+        b.append(el('small', '', state === 2 ? '★' : state ? '✓' : ' '));
+        b.setAttribute('aria-label', `Level ${i + 1}${state === 2 ? ', star' : state ? ', solved' : ''}`);
+        if (i === current) b.setAttribute('aria-current', 'true');
+        b.addEventListener('click', () => {
+          $<HTMLDialogElement>('#popup').close();
+          load(i);
+        });
+        list.append(b);
+      }
+      popup('Pick a level', [about, list], [{ label: 'Back to the game', run: () => {} }]);
+    },
+    /** The pop-up after a level: on to the next one, or have another go. */
+    won(i: number, title: string, body: (string | Node)[], load: (i: number) => void) {
+      const last = i === count - 1;
+      popup(title, last ? [...body, 'That was the last level. Well done!'] : body, [
+        last ? { label: 'Pick a level', run: () => queueMicrotask(() => this.pick(i, 'You reached the end. Play any level again.', load)) } : { label: 'Next level', run: () => load(i + 1) },
+        { label: 'Try this one again', run: () => load(i) },
+      ]);
+    },
+  };
+}
+
+/** Lets you draw across a grid of [data-id] cells by dragging, or press one with the keyboard. */
+export function paintCells(board: HTMLElement, cols: () => number, start: (id: number) => void, over: (id: number) => void) {
+  let last = -1;
+  const idAt = (x: number, y: number) => {
+    const cell = document.elementFromPoint(x, y)?.closest<HTMLElement>('[data-id]');
+    return cell && board.contains(cell) ? Number(cell.dataset.id) : -1;
+  };
+  board.addEventListener('pointerdown', (e) => {
+    if (e.button) return;
+    last = idAt(e.clientX, e.clientY);
+    if (last >= 0) start(last);
+  });
+  addEventListener('pointermove', (e) => {
+    if (last < 0) return;
+    if (!e.buttons) return void (last = -1);
+    const id = idAt(e.clientX, e.clientY);
+    if (id >= 0 && id !== last) over((last = id));
+  });
+  for (const end of ['pointerup', 'pointercancel']) addEventListener(end, () => (last = -1));
+  board.addEventListener('click', (e) => {
+    const cell = (e.target as Element).closest<HTMLElement>('[data-id]');
+    if (cell && e.detail === 0) start(Number(cell.dataset.id)); // Space or Enter
+  });
+  onKeys((key) => {
+    const now = Number((document.activeElement as HTMLElement | null)?.dataset.id ?? -1);
+    const n = cols();
+    const x = now % n;
+    const next = now < 0 ? 0 : key === 'left' && x ? now - 1 : key === 'right' && x < n - 1 ? now + 1 : key === 'up' ? now - n : key === 'down' ? now + n : now;
+    board.querySelector<HTMLElement>(`[data-id="${next}"]`)?.focus();
+  });
+}
+
+const NS = 'http://www.w3.org/2000/svg';
+export function shape(tag: string, attrs: Record<string, string | number>, ...children: Node[]) {
+  const node = document.createElementNS(NS, tag);
+  for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, String(v));
+  node.append(...children);
+  return node;
+}
+
+export function circle(c: CanvasRenderingContext2D, x: number, y: number, r: number, fill: string) {
+  oval(c, x, y, r, r, fill);
+}
+export function oval(c: CanvasRenderingContext2D, x: number, y: number, rx: number, ry: number, fill: string, turn = 0) {
+  c.beginPath();
+  c.ellipse(x, y, rx, ry, turn, 0, 7);
+  c.fillStyle = fill;
+  c.fill();
+}
+export const plural = (n: number, one: string, many = one + 's') => `${n} ${n === 1 ? one : many}`;
+export const hearts = (n: number) => '♥'.repeat(n) + '♡'.repeat(Math.max(0, 3 - n));
+export const goHome = { label: 'All games', run: () => location.assign('/') };

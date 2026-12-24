@@ -1,4 +1,4 @@
-import { $, drawingLoop, el, hud, onKeys, play, popup, popupOpen, say, store } from './shared';
+import { $, circle, drawingLoop, el, goHome, hearts as heartRow, hud, onKeys, oval, play, plural, popup, popupOpen, say, store } from './shared';
 
 const WORLD = 600; // pond width, in our own units
 const STEP = 112; // distance between rows
@@ -54,7 +54,7 @@ export default function start(root: HTMLElement) {
   };
   const padX = (r: Row, p: Pad, at = time) => p.base + r.sway * Math.sin(at * r.speed + r.phase);
 
-  const showScore = () => hud(`${'♥'.repeat(hearts)}${'♡'.repeat(3 - hearts)}`, `Hops ${row}`, `Best ${best}`);
+  const showScore = () => hud(heartRow(hearts), `Hops ${row}`, `Best ${best}`);
 
   function reset() {
     rows = [];
@@ -137,9 +137,9 @@ export default function start(root: HTMLElement) {
     over = true;
     const ponds = Math.floor(row / POND);
     popup(row >= best && row > 0 ? 'Your best yet!' : 'Splash!', [
-      `You made ${row} ${row === 1 ? 'hop' : 'hops'}, crossed ${ponds} ${ponds === 1 ? 'pond' : 'ponds'} and caught ${flies} ${flies === 1 ? 'fly' : 'flies'}.`,
-      `Your best is ${best} hops.`,
-    ], [{ label: 'Play again', run: reset }, { label: 'All games', run: () => location.assign('/') }]);
+      `You made ${plural(row, 'hop')}, crossed ${plural(ponds, 'pond')} and caught ${plural(flies, 'fly', 'flies')}.`,
+      `Your best is ${plural(best, 'hop')}.`,
+    ], [{ label: 'Play again', run: reset }, goHome]);
   }
 
   canvas.addEventListener('pointerdown', (e) => {
@@ -147,19 +147,6 @@ export default function start(root: HTMLElement) {
     jump((e.offsetX - view.left) / view.scale);
   });
   onKeys((key) => jump(x + (key === 'left' ? -125 : key === 'right' ? 125 : 0)));
-
-  const circle = (c: CanvasRenderingContext2D, cx: number, cy: number, r: number, fill: string) => {
-    c.beginPath();
-    c.arc(cx, cy, r, 0, 7);
-    c.fillStyle = fill;
-    c.fill();
-  };
-  const oval = (c: CanvasRenderingContext2D, cx: number, cy: number, rx: number, ry: number, fill: string, turn = 0) => {
-    c.beginPath();
-    c.ellipse(cx, cy, rx, ry, turn, 0, 7);
-    c.fillStyle = fill;
-    c.fill();
-  };
 
   function drawPad(c: CanvasRenderingContext2D, px: number, py: number, p: Pad, sink: number) {
     c.save();

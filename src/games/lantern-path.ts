@@ -1,34 +1,17 @@
 import { solve, startTurns, trace, isTurnable, isGlass, lanterns, type Turn } from './lantern-core';
 import levels from './lantern-levels.json';
-import { $, el, hud, onKeys, play, popup, popupOpen, say, store } from './shared';
-
-const NS = 'http://www.w3.org/2000/svg';
-function shape(tag: string, attrs: Record<string, string | number>) {
-  const node = document.createElementNS(NS, tag);
-  for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, String(v));
-  return node;
-}
+import { $, el, hud, levelBook, onKeys, play, plural, popupOpen, puzzleFrame, say, shape } from './shared';
 
 export default function start(root: HTMLElement) {
-  // done[level] is 1 for solved, 2 for solved in the fewest turns
-  const done = store.get<Record<string, number>>('lantern:done', {});
-  let index = Math.min(levels.length - 1, Math.max(0, store.get('lantern:level', 0)));
+  const book = levelBook('lantern', levels.length);
+  let index = book.first;
   let turns = new Map<number, Turn>();
   let taps = 0;
   let solved = false;
   let timer = 0;
 
-  const area = el('div', 'board-area');
-  const board = el('div', 'board');
-  area.append(board);
-  const tools = el('div', 'tools');
-  const button = (label: string, run: () => void) => {
-    const b = el('button', 'plain', label);
-    b.addEventListener('click', run);
-    tools.append(b);
-    return b;
-  };
-  button('Levels', chooseLevel);
+  const { board, button } = puzzleFrame(root);
+  button('Levels', () => book.pick(index, 'A star means you used the fewest turns.', load));
   button('Start again', () => load(index));
   const hint = button('Hint', () => {
     const answer = solve(levels[index].grid, turns);
@@ -38,30 +21,11 @@ export default function start(root: HTMLElement) {
     cell.focus();
     say('Try turning the glowing mirror.');
   });
-  root.append(area, tools);
-
-  function chooseLevel() {
-    if (popupOpen()) return;
-    const list = el('div', 'levels');
-    levels.forEach((_, i) => {
-      const state = done[i] ?? 0;
-      const b = el('button', state ? 'done' : '', String(i + 1));
-      b.append(el('small', '', state === 2 ? '★' : state ? '✓' : ' '));
-      b.setAttribute('aria-label', `Level ${i + 1}${state === 2 ? ', star' : state ? ', solved' : ''}`);
-      if (i === index) b.setAttribute('aria-current', 'true');
-      b.addEventListener('click', () => {
-        $<HTMLDialogElement>('#popup').close();
-        load(i);
-      });
-      list.append(b);
-    });
-    popup('Pick a level', ['A star means you used the fewest turns.', list], [{ label: 'Back to the puzzle', run: () => {} }]);
-  }
 
   function load(i: number) {
     clearTimeout(timer);
     index = i;
-    store.set('lantern:level', i);
+    book.open(i);
     turns = startTurns(levels[i].grid);
     taps = 0;
     solved = false;
@@ -91,19 +55,12 @@ export default function start(root: HTMLElement) {
     draw(id); // again, now with the winning glow
     hint.disabled = true;
     const star = taps <= par;
-    done[index] = Math.max(done[index] ?? 0, star ? 2 : 1);
-    store.set('lantern:done', done);
-    const last = index === levels.length - 1;
-    if (!last) store.set('lantern:level', index + 1);
+    book.solve(index, star);
     play([523, 659, 784, 1047], 0.16);
     timer = window.setTimeout(() => {
-      popup(star ? 'All lit, and a star!' : 'All lit!', [
-        star ? `You did it in ${taps} ${taps === 1 ? 'turn' : 'turns'}, the fewest possible.` : `You used ${taps} turns. It can be done in ${par}.`,
-        ...(last ? ['That was the last level. Well done!'] : []),
-      ], [
-        last ? { label: 'Pick a level', run: () => queueMicrotask(chooseLevel) } : { label: 'Next level', run: () => load(index + 1) },
-        { label: 'Try this one again', run: () => load(index) },
-      ]);
+      book.won(index, star ? 'All lit, and a star!' : 'All lit!', [
+        star ? `You did it in ${plural(taps, 'turn')}, the fewest possible.` : `You used ${taps} turns. It can be done in ${par}.`,
+      ], load);
     }, 900);
   }
 
