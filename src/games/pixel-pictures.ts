@@ -25,6 +25,3 @@ export const pictures = [
   draw('A frog', '.gg....gg. gkkg..gkkg gkkggggkkg gggggggggg gggggggggg ggrrrrrrgg .gggggggg. .gwwwwwwg. gggwwwwggg ggg.gg.ggg'),
   draw('A teddy bear', 'nnn....nnn nonnnnnnon nnnnnnnnnn .nnnnnnnn. .nknnnnkn. .nnnkknnn. .nnnoonnn. ..nnnnnn.. .nnnnnnnn. nnnnoonnnn'),
 ];
-
-/** The lengths of each run of filled squares. */
-export const clue = (line: boolean[]) => line.map((f) => (f ? '1' : '0')).join('').split(/0+/).filter(Boolean).map((run) => run.length);

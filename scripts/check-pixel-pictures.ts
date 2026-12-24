@@ -1,23 +1,8 @@
 // Checks that every Pixel Patch picture can be worked out from its clues with no guessing:
 //   node scripts/check-pixel-pictures.ts
-import { clue, pictures } from '../src/games/pixel-pictures.ts';
+import { certain, clue, type Cell } from '../src/games/pixel-core.ts';
+import { pictures } from '../src/games/pixel-pictures.ts';
 
-type Cell = boolean | null;
-/** Every way to fit a clue into a line, given what is already known. */
-function ways(runs: number[], known: Cell[]): boolean[][] {
-  const out: boolean[][] = [];
-  const go = (at: number, k: number, line: boolean[]) => {
-    if (k === runs.length) {
-      const full = [...line, ...Array(known.length - line.length).fill(false)];
-      if (full.every((v, i) => known[i] === null || known[i] === v)) out.push(full);
-      return;
-    }
-    const room = known.length - runs.slice(k).reduce((a, b) => a + b + 1, -1);
-    for (let s = at; s <= room; s++) go(s + runs[k] + 1, k + 1, [...line, ...Array(s - line.length).fill(false), ...Array(runs[k]).fill(true), ...(k < runs.length - 1 ? [false] : [])]);
-  };
-  go(0, 0, []);
-  return out;
-}
 let bad = 0;
 pictures.forEach(({ name, rows }, n) => {
   const size = rows.length;
@@ -29,13 +14,11 @@ pictures.forEach(({ name, rows }, n) => {
     for (let i = 0; i < size; i++)
       for (const down of [false, true]) {
         const line = down ? grid.map((r) => r[i]) : grid[i];
-        const all = ways(clue(down ? real.map((r) => r[i]) : real[i]), line);
-        for (let k = 0; k < size; k++)
-          if (line[k] === null && all.every((w) => w[k] === all[0][k])) {
-            if (down) grid[k][i] = all[0][k];
-            else grid[i][k] = all[0][k];
-            changed = true;
-          }
+        for (const { at, fill } of certain(clue(down ? real.map((r) => r[i]) : real[i]), line)) {
+          if (down) grid[at][i] = fill;
+          else grid[i][at] = fill;
+          changed = true;
+        }
       }
   }
   const stuck = grid.flat().filter((c) => c === null).length;

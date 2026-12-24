@@ -141,4 +141,18 @@ const { slug } = Astro.props;
       <g fill="#4a3a63" class="num" text-anchor="middle"><text x="46" y="96">10</text><text x="46" y="152">8</text><text x="46" y="208">6</text><text x="46" y="264">4</text></g>
     </g>
   )}
+  {slug === 'castle-chess' && (
+    <g>
+      <rect width="400" height="300" fill="#8fd0e0" />
+      <path d="M0 176L60 120L118 160L196 96L276 164L330 128L400 178V300H0Z" fill="#6fb7c4" />
+      {[0, 1, 2].flatMap((row) => Array.from({ length: 10 }, (_, i) => (
+        <path d={`M${200 + (i - 5) * (44 + row * 14)} ${184 + row * 40}h${44 + row * 14}l${(i - 4) * 14} 40h-${58 + row * 14}Z`} fill={(row + i) % 2 ? '#a9794f' : '#f3e3c3'} />
+      )))}
+      <g stroke-width="4" stroke-linejoin="round" stroke-linecap="round">
+        <g transform="translate(4 28) scale(2.3)" fill="#fffdf6" stroke="#33281f"><path d="M42 24L43 11L54 20Q82 28 76 76H29Q30 60 47 49Q38 50 31 57Q25 62 20 56Q16 51 21 44L36 27Q39 24 42 24Z" /><path d="M20 80Q20 76 25 76H75Q80 76 80 80V88Q80 91 77 91H23Q20 91 20 88Z" /><path d="M34 45Q50 40 58 28" fill="none" /><path d="M36 36h.1" stroke-width="7" /></g>
+        <g transform="translate(184 10) scale(2.2)" fill="#3a3150" stroke="#17121f"><path d="M46 6H54V13H61V21H54V29Q82 24 80 42Q78 56 68 64L72 76H28L32 64Q22 56 20 42Q18 24 46 29V21H39V13H46Z" /><path d="M20 80Q20 76 25 76H75Q80 76 80 80V88Q80 91 77 91H23Q20 91 20 88Z" /><path d="M32 64Q50 58 68 64" fill="none" stroke="#cfc3ea" /></g>
+        <g transform="translate(290 158) scale(1.35)" fill="#fffdf6" stroke="#33281f"><path d="M50 20A14 14 0 0 1 58 45.5L64 50V54H57Q58 68 70 76H30Q42 68 43 54H36V50L42 45.5A14 14 0 0 1 50 20Z" /><path d="M20 80Q20 76 25 76H75Q80 76 80 80V88Q80 91 77 91H23Q20 91 20 88Z" /></g>
+      </g>
+    </g>
+  )}
 </svg>

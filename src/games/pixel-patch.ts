@@ -1,5 +1,6 @@
-import { clue, pictures } from './pixel-pictures';
-import { $, el, hud, levelBook, paintCells, play, popupOpen, puzzleFrame, say } from './shared';
+import { certain, clue, type Cell } from './pixel-core';
+import { pictures } from './pixel-pictures';
+import { $, el, hud, levelBook, paintCells, play, popup, popupOpen, puzzleFrame, say } from './shared';
 
 type Mark = '' | 'fill' | 'cross';
 
@@ -25,14 +26,64 @@ export default function start(root: HTMLElement) {
     return b;
   });
   tools.append(swap);
+  const hint = button('Hint', showHint);
+  button('Help', howToPlay);
   button('Levels', () => book.pick(index, 'Each level hides a picture.', load));
-  const check = button('Check', () => {
-    const wrong = marks.flatMap((m, i) => ((m === 'fill' && !filled(i)) || (m === 'cross' && filled(i)) ? [i] : []));
-    for (const i of wrong) cellAt(i).classList.add('oops');
-    note(wrong.length ? `${wrong.length === 1 ? 'One square needs' : `${wrong.length} squares need`} another look. They are glowing.` : 'Everything is right so far!');
-    play(wrong.length ? [300, 250] : [523, 659], 0.1);
-  });
   button('Start again', () => load(index));
+
+  function howToPlay() {
+    if (popupOpen()) return;
+    const example = (text: string, line: string) => {
+      const box = el('div', 'example');
+      box.setAttribute('role', 'img');
+      box.setAttribute('aria-label', `${text}: ${[...line].map((c) => (c === '#' ? 'filled' : 'empty')).join(', ')}`);
+      box.append(el('b', '', text), ...[...line].map((c) => el('i', c === '#' ? 'on' : '')));
+      return box;
+    };
+    popup('How to play', [
+      'Fill the right squares and a picture appears. The numbers tell you which ones.',
+      example('5', '#####'), '5 means five filled squares in a row.',
+      example('2 1', '##.#.'), '2 1 means two together, a gap, then one.',
+      'Numbers on the left are for rows. Numbers on top are for columns. Start with the biggest numbers!',
+      'Stuck? Tap Hint. It shows you a square and tells you why.',
+    ], [{ label: 'Got it', run: () => {} }]);
+  }
+
+  /** Find a square that can be worked out right now, and say why. */
+  function showHint() {
+    if (done || popupOpen()) return;
+    clearGlow();
+    const { rows } = pictures[index];
+    const wrong = marks.flatMap((m, i) => ((m === 'fill' && !filled(i)) || (m === 'cross' && filled(i)) ? [i] : []));
+    if (wrong.length) {
+      for (const i of wrong) cellAt(i).classList.add('oops');
+      return note(`${wrong.length === 1 ? 'The glowing square isn’t' : 'The glowing squares aren’t'} right. Tap to clear, then try again.`);
+    }
+    const lines = Array.from({ length: size * 2 }, (_, k) => {
+      const down = k >= size;
+      const n = k % size;
+      const ids = Array.from({ length: size }, (_, i) => (down ? i * size + n : n * size + i));
+      const runs = clue(ids.map(filled));
+      const known: Cell[] = ids.map((id) => (marks[id] === 'fill' ? true : marks[id] === 'cross' ? false : null));
+      const sure = certain(runs, known);
+      const need = runs.reduce((a, b) => a + b, 0) - known.filter((v) => v === true).length;
+      return { down, n, ids, runs, sure, fills: sure.filter((s) => s.fill), blanks: sure.filter((s) => !s.fill), need };
+    });
+    // Best of all is a line that can be finished, then one with a square to fill, then one to cross off.
+    const found = lines.find((l) => l.need && l.fills.length === l.need) ?? lines.sort((a, b) => b.fills.length - a.fills.length || b.blanks.length - a.blanks.length)[0];
+    const name = `${found.down ? 'Column' : 'Row'} ${found.n + 1}`;
+    const says = found.runs.join(' ') || '0';
+    const squares = found.fills.length ? found.fills : found.blanks;
+    for (const s of squares) cellAt(found.ids[s.at]).classList.add('glow');
+    $(`[data-clue="${found.down ? 'down' : 'across'}${found.n}"]`, board).classList.add('look');
+    const these = squares.length === 1 ? 'the glowing square' : 'the glowing squares';
+    note(found.fills.length === found.need && found.need
+      ? `${name} says ${says}. There’s only one way to fit that, so fill ${these}.`
+      : found.fills.length
+        ? `${name} says ${says}. Wherever that goes, ${these} must be filled.`
+        : `${name} says ${says}. Nothing can go in ${these}, so use Cross there.`);
+  }
+  const clearGlow = () => board.querySelectorAll('.glow, .look, .oops').forEach((c) => c.classList.remove('glow', 'look', 'oops'));
 
   function setTool(t: 'fill' | 'cross') {
     tool = t;
@@ -55,7 +106,7 @@ export default function start(root: HTMLElement) {
     size = rows.length;
     marks = Array(size * size).fill('');
     done = false;
-    check.disabled = false;
+    hint.disabled = false;
     setTool('fill');
     board.style.setProperty('--n', String(size));
     board.className = `board size${size}`;
@@ -84,10 +135,13 @@ export default function start(root: HTMLElement) {
     });
     board.replaceChildren(...parts);
     for (let k = 0; k < marks.length; k++) show(k);
-    $('#howto').textContent = i < 3 ? 'The numbers say how many squares in a row to fill. 2 1 means two together, a gap, then one.' : 'Fill squares to match the numbers. Use Cross to mark squares you know are empty.';
+    $('#howto').textContent = 'Fill squares to match the numbers. Use Cross to mark squares you know are empty.';
     say(`Picture ${i + 1}, ${size} by ${size}.`);
     showScore();
+    if (guided()) showHint();
   }
+  // The very first picture shows the way, one step at a time.
+  const guided = () => index === 0 && !book.done[0];
 
   const showScore = () => hud(`Picture ${index + 1} of ${pictures.length}`, `${marks.filter((m) => m === 'fill').length} filled`);
 
@@ -115,11 +169,16 @@ export default function start(root: HTMLElement) {
     show(i);
     showScore();
     if (!board.querySelector('.clue:not(.met)')) finish();
+    else if (guided()) {
+      // Move on once this step is finished, or point out a slip.
+      if (!board.querySelector('.glow') || (brush === 'fill' && !filled(i))) showHint();
+    }
   }
 
   function finish() {
     done = true;
-    check.disabled = true;
+    clearGlow();
+    hint.disabled = true;
     const { name, rows } = pictures[index];
     board.classList.add('done');
     marks.forEach((_, i) => {

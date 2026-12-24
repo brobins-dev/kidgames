@@ -11,4 +11,5 @@ export const games = [
   { slug: 'marble-meadow', name: 'Marble Meadow', blurb: 'Roll into the hole', description: 'Aim a marble past logs, ponds and bouncy mushrooms. 18 free courses with no ads.' },
   { slug: 'tidy-tides', name: 'Tidy Tides', blurb: 'Sort the sea treasure', description: 'Sort shells, starfish and pearls into matching jars. 30 free puzzles with no ads.' },
   { slug: 'pixel-patch', name: 'Pixel Patch', blurb: 'Find the hidden picture', description: 'Use the number clues to uncover hidden pictures. 22 free puzzles with no ads.' },
+  { slug: 'castle-chess', name: 'Castle Chess', blurb: 'Play against the computer', description: 'Play real chess against eight computer opponents, from a gentle Duckling to a fierce Dragon. Free, with no ads.' },
 ] as const;
