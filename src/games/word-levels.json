@@ -1,0 +1,182 @@
+[
+ {
+  "big": "water",
+  "hints": "wet tea eat war raw tear rate wear",
+  "words": "are aret arew art ate awe ear eat era eta ewt rat rate raw ret rew tae tar tare taw tawer tea tear tew trew twa twae wae war ware wart wat wate water wear wert wet weta wrate",
+  "goal": 4
+ },
+ {
+  "big": "bread",
+  "hints": "bed bad read bead bear dear bar",
+  "words": "abed arb ard ardeb are ared bad bade bar bard barde bare bared bead bear beard bed bra brad brae bread bred dab dae darb dare dear deb debar drab ear eard era rad rade read reb red",
+  "goal": 4
+ },
+ {
+  "big": "stone",
+  "hints": "one toe not ten nest nose tone note",
+  "words": "ens eon eons est nest net nets noes nos nose not note notes oes one ones ons onset onst ose sen sent set seton snot son sone sot sten steno stone ten tens tes toe toes ton tone tones tons tose",
+  "goal": 4
+ },
+ {
+  "big": "train",
+  "hints": "rat ran tin rain tan art ant",
+  "words": "ain air airn airt ait ani ant anti art arti intra ita nat nit rai rain rait ran rani rant rat ria riant rin rit tai tain tan tar tarn tian tiar tin tina train trin",
+  "goal": 4
+ },
+ {
+  "big": "heart",
+  "hints": "hat eat ear the hear earth heat her",
+  "words": "are aret art ate ear earth eat eath era eta eth hae haet hare hart hat hate hater hear heart heat her het rah rat rate rath rathe reh ret rhea tae tahr tar tare tea tear tehr thae thar the thrae",
+  "goal": 4
+ },
+ {
+  "big": "plant",
+  "hints": "ant pan tap plan nap tan lap",
+  "words": "alp alt ant apt lant lap lat nap nat pal pan pant pat plan plant plat tan tap",
+  "goal": 4
+ },
+ {
+  "big": "beach",
+  "hints": "each ace cab ache",
+  "words": "ace ach ache bac bach bah beach cab cha che each ech hae",
+  "goal": 4
+ },
+ {
+  "big": "cloud",
+  "hints": "old could cold loud",
+  "words": "clod clou cloud cod col cold could cud doc dol douc duo lod lou loud lud ludo old oud ould udo",
+  "goal": 4
+ },
+ {
+  "big": "tiger",
+  "hints": "tie tier get rig grit",
+  "words": "erg geit ger gert get gie girt gite grit ire reg rei ret rig rit rite teg tie tier tig tige tiger tire trie trig",
+  "goal": 4
+ },
+ {
+  "big": "garden",
+  "hints": "red dear read range danger grade ear",
+  "words": "age aged agen ager and ane anger ard are ared areg dae dag dan dang danger dare darg darn dean dear dearn deg den denar dern drag dreg ean ear eard earn egad end eng era erg ern gad gade gae gaed gaen gan gander gane gar garden gare gean gear ged gen gena ger gnar grad grade gran grand grande gren nae nag nard nare near ned neg nerd rad rade radge rag ragde rage raged ran rand rang range ranged read rean red redan reg regna ren rend renga",
+  "goal": 5
+ },
+ {
+  "big": "winter",
+  "hints": "win wet tin tire wire twin write newt",
+  "words": "ern ewt inert inter ire net new newt nie nit nite niter nitre rei rein ren rent ret rew rewin rin rine rit rite tein ten tern tew tie tier tin tine tire trew trie trin trine twier twin twine twiner twire weir wen went wert wet win wine winter wire wit wite wren writ write",
+  "goal": 5
+ },
+ {
+  "big": "planet",
+  "hints": "plan plant plane lane pet net ten leap panel",
+  "words": "ale alp alt ane ant ante ape apt ate ean eat elan elt eta etna lane lant lap lat late laten lea lean leant leap leapt leat lent lep lept lepta let nae nap nape nat neal neap neat nep net pal pale palet pan pane panel pant pat pate paten pea peal pean peat pel pela pelt pelta pen penal pent pet petal plan plane planet plant plat plate platen plea pleat plena tae tael tale tan tane tap tape tapen tea teal tel tela ten tepa tepal",
+  "goal": 5
+ },
+ {
+  "big": "castle",
+  "hints": "cat seat east late last least scale salt",
+  "words": "ace aces act acts aesc ale alec alecs ales als alt alts ate ates ats case cast caste castle cat cate cates cats ceas cel cels celt celts cesta claes clast clat clats cleat cleats eas east eat eats eclat eclats els elt elts est eta etas lac lace laces lacet lacets lacs las lase last lat late lats lea leas least leat leats lest let lets sac sae sal sale salet salt sat sate scale sceat sclate sea seal seat sec sect sel set seta setal slae slat slate stale steal stela tace taces tae tael taels taes talc talcs tale tales tas tea teal teals teas tec tecs tel tela tels tes tesla",
+  "goal": 5
+ },
+ {
+  "big": "spider",
+  "hints": "red ride side dip rip pie pride spied",
+  "words": "dei desi die dies dip dips dire dis dries drip drips eds epris ers ide ides ids ire ired ires ped peds per peri peris pes pie pied pier piers pies pir pirs pis pise pre pride prides pried pries prise prised psi red redip redips reds rei reis rep reps res resid rid ride rides rids rip ripe riped ripes rips rise risp risped sed sei seir ser side sider sip sipe siped sir sire sired sped speir spide spider spie spied spier spire spired spred sri",
+  "goal": 5
+ },
+ {
+  "big": "orange",
+  "hints": "oar ear rage gear near organ groan",
+  "words": "aeon aero age agen ager ago agon agone ane anger are areg argon ean ear earn ego eng eoan eon era erg ergo ergon ern gae gaen gan gane gar gare gean gear gen gena genoa genro geo ger gnar goa goe goer gon gone goner gor gora gore gran gren groan grone nae nag nagor nare near neg nog nor oar ogre onager one oner ora orang orange ore organ rag rage ran rang range rean reg regna rego ren renga reo roan roe rone rong",
+  "goal": 5
+ },
+ {
+  "big": "basket",
+  "hints": "bat ask sea seat beast bake take best",
+  "words": "abet abets abs ake akes ask ate ates ats bake bakes bas base bask basket bast baste bat bate bates bats beak beaks beast beat beats bes besat best bet beta betas bets eas east eat eats est eta etas kab kabs kae kaes kas kat kats kea keas keb kebs kest ket keta ketas kets sab sabe sae sake sat sate sea seat sekt set seta ska skate sket stab stake steak tab tabes tabs tae taes tak take takes taks tas task tea teak teaks teas tes tsk",
+  "goal": 5
+ },
+ {
+  "big": "flower",
+  "hints": "low owl wolf flow lower row for",
+  "words": "elf eorl erf fer few flew floe flor flow flower foe for fore forel fowl fowler fro froe frow lew lor lore low lowe lower ole ore orf orfe orle owe ower owl owler owre ref reflow reo rew roe role rolf row rowel wero woe wof wolf wolfer wore",
+  "goal": 5
+ },
+ {
+  "big": "rocket",
+  "hints": "rock core cork toe",
+  "words": "cero cert coke cor core cork cot cote eco erk kero ket keto kor kore ocker oke orc ore ort rec reck recto reo ret roc rock rocket roe rok roke rot rote tec toc tock toe tor torc tore treck trek trock troke",
+  "goal": 4
+ },
+ {
+  "big": "pencil",
+  "hints": "pen pin nice line pile clip lice",
+  "words": "ceil cel cep ciel cine cline clip clipe epic ice incle lei lep lice lie lien lin line lip lipe nep nice nie nil nip pec pein pel pen pencil peni pic pice pie pile pin pine plie",
+  "goal": 5
+ },
+ {
+  "big": "island",
+  "hints": "sand land sail said nail slid",
+  "words": "ads aid aids ail ails ain ains ais als and ands ani anil anils anis ans dais dal dali dalis dals dan dans das dial dials din dins dis disa ids ins island isna lad lads laid laids lain land lands las lias lid lids lin lind linds lins lis nail nails nas nid nidal nids nil nils nis sad sai said sail sain sal san sand sial sida sild sin sind slaid slain slid snail",
+  "goal": 5
+ },
+ {
+  "big": "dolphin",
+  "hints": "hip pin hold pond hop old",
+  "words": "dhol din dino diol dip diplon doh dol dolphin don dop hid hild hin hind hip hod hoi hold holp hon hond hop idol indol ion lid lido lin lind lino lion lip lipo lod loid loin lop nid nil nip nod nodi noh noil oil old olid phi pho phon pin pion plod pod poh poi poind pol pond",
+  "goal": 6
+ },
+ {
+  "big": "painter",
+  "hints": "rain paint tear train pet pie near pirate",
+  "words": "ain aine air airn airt ait ane ani ant ante anti antre ape aper apert apt apter are aret arpen arpent art arti ate atrip ean ear earn eat eina enrapt entia entrap era ern eta etna inapt inept inert inter intra irate ire ita nae nap nape nare nat neap near neat nep nepit net nie nip nipa nipter nit nite niter nitre pain paint painter pair paire pan pane panier pant panter par pare parent part parti pat pate paten pater patin patine pea pean pear peart peat pein pen peni pent per perai peri pern pert pertain pet petar petri pia pian pie pier piert piet pieta pin pina pine pineta pint pinta pir pirate pirn pit pita prate pratie pre prent print pteria pterin rai rain raine rait ran rani rant rap rapine rapt rat rate ratine rean reap rei rein ren rent rep repaint repin ret retain retia retina ria riant rin rine rip ripe ripen ript rit rite tae tai tain tan tane tap tape tapen taper tapir tar tare tarn tarp tea tear tein ten tenia tepa terai tern tian tiar tie tier tin tina tine tinea tip tire train trap trape trepan trie trin trine trip tripe",
+  "goal": 6
+ },
+ {
+  "big": "rainbow",
+  "hints": "rain bow row brown brain iron bar",
+  "words": "abri abrin ain air airn ani anow arb arow awn bairn ban bani bar barn baron bawn bawr bin bio biro boa boar boi bon bona bor bora born borna bow bowr bra brain bran braw brawn brin brio bro brow brown inorb inro ion iron nab naoi naw nib noir nor nori noria now oar oba obi obia ora orb own rabi rai rain rainbow ran rani raw rawin rawn ria rib riba rin roan rob robin roin row rowan wab wai wain wair wan war warb warn win won worn",
+  "goal": 6
+ },
+ {
+  "big": "blanket",
+  "hints": "ankle table blank tank lake bean ant",
+  "words": "abet able ablet ake alb albe ale alt ane ankle anklet ant ante ate bael bake baken bal bale balk ban bane bank banket bant bat bate beak bean beat bel belt ben bent bet beta blae blank blanket blat blate bleak bleat blent blet ean eat elan elk elt eta etna kab kae kale kane kant kat kea keb kelt ken kent ket keta knelt lab lake lane lank lant lat late laten latke lea leak lean leant leat lek lent let nab nabe nabk nae nat neal neat neb nek net tab table tae tael tak take taken tale talk tan tane tank tea teak teal tel tela ten",
+  "goal": 6
+ },
+ {
+  "big": "kitchen",
+  "hints": "thick think kite chin itch nice hen",
+  "words": "cent che chetnik chi chik chin chine chit cine cit cite ech echt eik etch eth ethic ethnic etic heck hen hent het hic hie hike hin hint hit ice ich ick inch ink itch ken kench kent ket ketch khet khi kin kine kit kitchen kite kith kithe knit knitch neck nek net nice niche nicht nick nie nit nite nth tec tech tein ten tench the theic thein then thick thicken thin thine think tic tice tich tick ticken tie tik tike tin tine tink",
+  "goal": 6
+ },
+ {
+  "big": "monster",
+  "hints": "storm more most stem nest store rose",
+  "words": "emo emos ems enorm ens eon eons erm ern erns eros ers erst est estro men meno ment mento mentor mentors mentos mes meson mesto met metro metros mets moe moer moers moes mon moner mons monster monte montes montre montres mor more mores morn morne mornes morns mors morse mort morts mos mose most moste mot mote moten motes mots motser nerts nest nestor net nets noes nom nome nomes noms nor norm norms nos nose noser not note noter noters notes oes omen omens omer omers oms one oner oners ones ons onset onst ore ores ors ort orts ose rem rems ren rens rent rents reo reos res rest resto ret rets roe roes rom roms rone rones ront ronte rontes ronts rose roset rost rot rote rotes rots sen senor sent ser sermon seron set seton smore smote snore snort snot som some son sone sore sorn sort sot stem sten steno stern stone stoner store storm tems ten tenor tenors tens tensor term terms tern terns tes toe toes tom tome tomes toms ton tone toner toners tones tons tor tore tores torn tors torse tose tres tron trone trones trons",
+  "goal": 6
+ },
+ {
+  "big": "picture",
+  "hints": "price cute pet ice true pier rice",
+  "words": "cep cert cire cit cite citer crept cripe crit cru crue cruet cue cuit cuiter cup cuprite cur cure curet curie curiet curite curt cut cute cuter cutie ecru ecu epic eric eruct erupt etic etui ice icer ire iure pec per peri pert pet petri pic pice picture pie pier piert piet pir pit piu pre precut price ptui puce pucer puer puir pur pure puri put rec recit recti recut rei rep ret rice rip ripe ript rit rite ruc rue rut tec tic tice tie tier tip tire trice tricep trie trip tripe truce true tui tup upter uptie ure ureic uretic uric urite urp ute uteri",
+  "goal": 6
+ },
+ {
+  "big": "weather",
+  "hints": "wheat heat water where three wet hear",
+  "words": "aether are aret arete arew art ate awe awee ear earth eat eater eath eathe era ere eta eth ethe ether ewe ewer ewt hae haet hare hart hat hate hater haw hear heare heart heat heater her here hereat het hete hew hewer rah rat rate rath rathe raw reate ree reh reheat ret rete rew rewet rewth rhea tae tahr tar tare taw tawer tea tear tee teer tehr tew thae thar thaw thawer the thee there thew thrae thraw three threw tree trew twa twae twee tweer wae war ware wart wat wate water wear weather wee weer weet were wert wet weta wether wha whae whare what whear wheare wheat whee where whereat whet wrate wrath wreath wreathe wrethe",
+  "goal": 6
+ },
+ {
+  "big": "dragons",
+  "hints": "sand road drag song soar grand organ",
+  "words": "ado adorn adorns ados ads ago agon agons ags and andro andros ands ans ard ards argon argons ars arson dag dags dan dang dangs dans darg dargs darn darns das dog dogs don dona donas donga dongas dons dor dors dorsa dos drag dragon dragons drags dso gad gads gadso gan gans gar gars gas gnar gnars goa goad goads goas god gods gon gons gor gora goras gos grad grads gran grand grands grans groan groans nadors nag nagor nagors nags naos nard nards nas nod nods nog nogs nor nos oar oars oda odas ods ons ora orad orang orangs ord ords organ organs ors osar rad radon radons rads rag rags ran rand rands rang ras road roads roan roans rod rods rong sad sag sago san sand sang sango sar sard sargo sarod sarong snag snar snod soar sod soda sog son sonar song sora sord sorda sorn",
+  "goal": 6
+ },
+ {
+  "big": "lantern",
+  "hints": "learn rental tear near ran late eat",
+  "words": "ale alert alt alter altern ane anent ann ant ante antler antre are aret arle art artel ate ean ear earl earn eat elan elt era ern eta etna laer lane lanner lant lantern lar lare larn lat late laten later lea lean leant lear learn learnt leat lent let nae nan nane nare nat neal near neat neral net rale ran rant rat rate ratel real rean ren renal rent rental ret tae tael tale taler tan tane tanner tar tare tarn tea teal tear tel tela ten tern ternal",
+  "goal": 6
+ }
+]
