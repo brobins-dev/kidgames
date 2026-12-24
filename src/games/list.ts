@@ -6,7 +6,7 @@ export const games = [
   { slug: 'number-orchard', name: 'Number Orchard', blurb: 'Pick apples that add up', description: 'Pick apples that add up to the number on the sign. A free maths game with no ads.' },
   { slug: 'comet-courier', name: 'Comet Courier', blurb: 'Fly parcels between planets', description: 'Fly a little rocket between planets, deliver parcels and dodge the space rocks. Free, with no ads.' },
   { slug: 'burrow-builders', name: 'Burrow Builders', blurb: 'Dig the moles a way home', description: 'Dig tunnels to bring a family of moles home in as few digs as you can. 24 free puzzles with no ads.' },
-  { slug: 'echo-birds', name: 'Echo Birds', blurb: 'Copy the birds’ song', description: 'Watch and listen to the birds, then sing their song back. A free memory game with no ads.' },
+  { slug: 'echo-lights', name: 'Echo Lights', blurb: 'Copy the pattern', description: 'Watch the four lights, then tap them back in the same order. Play solo or pass it round. A free memory game with no ads.' },
   { slug: 'word-garden', name: 'Word Garden', blurb: 'Grow flowers from words', description: 'Make words from a handful of letters and watch your garden bloom. 30 free gardens with no ads.' },
   { slug: 'marble-meadow', name: 'Marble Meadow', blurb: 'Roll into the hole', description: 'Aim a marble past logs, ponds and bouncy mushrooms. 18 free courses with no ads.' },
   { slug: 'tidy-tides', name: 'Tidy Tides', blurb: 'Sort the sea treasure', description: 'Sort shells, starfish and pearls into matching jars. 30 free puzzles with no ads.' },

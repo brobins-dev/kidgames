@@ -6,7 +6,7 @@ const starters: Record<string, () => Promise<{ default: (root: HTMLElement) => v
   'number-orchard': () => import('./number-orchard'),
   'comet-courier': () => import('./comet-courier'),
   'burrow-builders': () => import('./burrow-builders'),
-  'echo-birds': () => import('./echo-birds'),
+  'echo-lights': () => import('./echo-lights'),
   'word-garden': () => import('./word-garden'),
   'marble-meadow': () => import('./marble-meadow'),
   'tidy-tides': () => import('./tidy-tides'),
