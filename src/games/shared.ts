@@ -22,12 +22,22 @@ export const store = {
 let audio: AudioContext | undefined;
 let soundOn = store.get('sound', true);
 
-/** Play a few soft notes, one after another. */
-export function play(notes: number[], length = 0.12, type: OscillatorType = 'triangle') {
-  if (!soundOn) return;
+export const soundIsOn = () => soundOn;
+/** The device's sound, woken up. Browsers only allow this after a tap or a key press. */
+export function speaker() {
   try {
     audio ??= new AudioContext();
-    if (audio.state === 'suspended') void audio.resume();
+    if (audio.state !== 'running') void audio.resume().catch(() => {});
+    return audio;
+  } catch {
+    return undefined; // no sound on this device
+  }
+}
+
+/** Play a few soft notes, one after another. */
+export function play(notes: number[], length = 0.12, type: OscillatorType = 'triangle') {
+  if (!soundOn || !speaker()) return;
+  try {
     notes.forEach((freq, i) => {
       const at = audio!.currentTime + i * length * 0.8;
       const osc = audio!.createOscillator();
