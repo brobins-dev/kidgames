@@ -1,14 +1,14 @@
+import { drawBanks, drawFly, drawFrog, drawIsland, drawNight, drawPad, drawRing, drawShore, drawTimer, drawWater, lookOf } from './hopper-art';
+import { choose, HOP_TIME, makeRow, padX, POND, REACH, sunk, WORLD, type Pad, type Row } from './hopper-core';
 import { $, circle, drawingLoop, el, goHome, hearts as heartRow, hud, onKeys, oval, play, plural, popup, popupOpen, say, store } from './shared';
 
-const WORLD = 600; // pond width, in our own units
 const STEP = 112; // distance between rows
-const REACH = 150; // how far sideways a hop can go
-const POND = 10; // rows per pond; every tenth row is an island
-const HOP_TIME = 0.34;
-const WATER = ['#2c9fb0', '#2a86b8', '#4a78c0', '#6a6bb8', '#2f8f8a'];
+const SPLASH = 0.6;
+const KEEP = 0.3; // a press this long before the frog can move still counts
 
-interface Pad { base: number; r: number; fly: boolean; age: number; flower: boolean }
-interface Row { island: boolean; pads: Pad[]; sway: number; speed: number; phase: number; sinkAfter: number }
+/** Where the player wants to go: a pad, or a spot across the pond. */
+interface Wish { pad: Pad | null; x: number }
+interface Drop { x: number; y: number; vx: number; vy: number; life: number; size: number; fill: string }
 
 export default function start(root: HTMLElement) {
   const canvas = el('canvas');
@@ -20,118 +20,165 @@ export default function start(root: HTMLElement) {
   let time = 0;
   let row = 0;
   let pad: Pad | null = null;
-  let offset = 0;
   let x = WORLD / 2;
-  let hop: { from: number; to: number; t: number } | null = null;
+  let hop: { from: number; x: number; pad: Pad | null; t: number } | null = null;
+  let saved: { act: () => void; at: number } | null = null;
   let splash = 0;
   let splashAt = { x: 0, row: 0 };
+  let face = 0;
+  let squash = 0;
   let hearts = 3;
   let flies = 0;
   let camera = 0;
   let over = false;
-  let view = { scale: 1, left: 0 };
+  let drops: Drop[] = [];
+  let rings: { x: number; row: number; t: number }[] = [];
+  let notes: { text: string; x: number; row: number; t: number }[] = [];
+  let view = { scale: 1, left: 0, tall: 600 };
   let best = store.get('puddle:best', 0);
+  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-  const makeRow = (i: number): Row => {
-    const pond = Math.floor(i / POND);
-    if (i % POND === 0) return { island: true, pads: [], sway: 0, speed: 0, phase: 0, sinkAfter: Infinity };
-    const three = pond === 0 || Math.random() < 0.55 - pond * 0.06;
-    const bases = three ? [110, 300, 490] : [170, 430];
-    const r = Math.max(38, 54 - pond * 3);
-    const sway = Math.min(three ? 60 : 115, 32 + pond * 12 + Math.random() * 20);
-    return {
-      island: false,
-      pads: bases.map((base) => ({ base, r, fly: Math.random() < 0.16, age: 0, flower: Math.random() < 0.3 })),
-      sway,
-      speed: Math.min(165, 38 + pond * 20 + (i % POND) * 2) / sway,
-      phase: Math.random() * 7,
-      sinkAfter: pond === 0 ? Infinity : Math.max(2.4, 6.5 - pond * 0.8),
-    };
-  };
   const getRow = (i: number) => {
-    while (rows.length <= i) rows.push(makeRow(rows.length));
+    while (rows.length <= i) rows.push(makeRow(rows.length, rows.at(-1)));
     return rows[i];
   };
-  const padX = (r: Row, p: Pad, at = time) => p.base + r.sway * Math.sin(at * r.speed + r.phase);
-
+  const yOf = (i: number) => view.tall * 0.74 - (i - camera) * STEP;
   const showScore = () => hud(heartRow(hearts), `Hops ${row}`, `Best ${best}`);
+  const lastsFor = (r: Row, p: Pad) => (p.sinker ? r.sinkerLasts : r.lasts);
 
   function reset() {
     rows = [];
     row = 0;
     pad = null;
     x = WORLD / 2;
-    hop = null;
-    splash = 0;
+    hop = saved = null;
+    splash = face = squash = 0;
     hearts = 3;
     flies = 0;
     camera = 0;
     over = false;
+    drops = [];
+    rings = [];
+    notes = [];
     showScore();
   }
 
-  function jump(target: number) {
-    if (hop || splash > 0 || over) return;
-    let to = Math.max(x - REACH, Math.min(x + REACH, target));
-    const next = getRow(row + 1);
-    // Aim for where a nearby pad will be when the frog lands, so taps feel fair.
-    let near = Infinity;
-    for (const p of next.pads) {
-      const there = padX(next, p, time + HOP_TIME);
-      const gap = Math.abs(there - to);
-      if (gap < p.r + 22 && gap < near) {
-        near = gap;
-        const safe = p.r * 0.5;
-        to = Math.max(there - safe, Math.min(there + safe, to));
-        to = Math.max(x - REACH - 20, Math.min(x + REACH + 20, to));
-      }
-    }
-    hop = { from: x, to: Math.max(28, Math.min(WORLD - 28, to)), t: 0 };
-    play([330, 440], 0.09);
+  // ---- moving
+  function jump({ pad: target, x: at }: Wish) {
+    const reached = Math.max(x - REACH, Math.min(x + REACH, at));
+    hop = { from: x, x: Math.max(30, Math.min(WORLD - 30, reached)), pad: target, t: 0 };
+    face = Math.atan2((target ? padX(getRow(row + 1), target, time + HOP_TIME) : hop.x) - x, STEP);
+    play([420, 560], 0.05);
   }
 
+  /** Go now if the frog can. If it's in the air, go the moment it lands. */
+  function press(act: () => void) {
+    if (over || popupOpen()) return;
+    if (hop || splash > 0) saved = { act, at: time };
+    else act();
+  }
+  function useSaved() {
+    const next = saved;
+    saved = null;
+    if (next && time - next.at < KEEP && !over) next.act();
+  }
+
+  canvas.addEventListener('pointerdown', (e) => {
+    const tapX = (e.offsetX - view.left) / view.scale;
+    const tapY = e.offsetY / view.scale;
+    // In the air, a tap means the row after the one the frog is about to land on.
+    const aim = row + (hop ? 2 : 1);
+    const next = getRow(aim);
+    const onPad = next.pads.find((p) => Math.hypot(padX(next, p, time) - tapX, (yOf(aim) - tapY) / 0.8) < p.r + 26);
+    press(() => {
+      if (row + 1 !== aim) return;
+      // A tap on a pad means that pad, even if it has just drifted a little too far.
+      if (onPad && Math.abs(padX(next, onPad, time) - x) <= REACH + 26) jump({ pad: onPad, x: tapX });
+      else jump({ pad: onPad ? null : choose(next, time, x, tapX, 34), x: onPad ? padX(next, onPad, time) : tapX });
+    });
+  });
+  onKeys((key, held) => {
+    if (held || key === 'down') return;
+    press(() => {
+      const next = getRow(row + 1);
+      const side = key === 'left' ? -1 : key === 'right' ? 1 : 0;
+      if (next.island || !side) return jump({ pad: choose(next, time, x, x, 45), x: x + side * 110 });
+      // Left and right pick the nearest pad on that side.
+      const there = next.pads.filter((p) => (padX(next, p, time) - x) * side > 8 && Math.abs(padX(next, p, time) - x) <= REACH);
+      there.sort((a, b) => Math.abs(padX(next, a, time) - x) - Math.abs(padX(next, b, time) - x));
+      jump({ pad: there[0] ?? null, x: x + side * 120 });
+    });
+  });
+
   function land() {
-    x = hop!.to;
-    hop = null;
+    const { pad: hit, x: at } = hop!;
     const next = getRow(row + 1);
-    const hit = next.pads.find((p) => Math.abs(padX(next, p) - x) < p.r + 8);
+    hop = null;
+    x = hit ? padX(next, hit, time) : at;
     if (!next.island && !hit) return fall(row + 1);
     row++;
-    if (pad) pad.age = 0;
-    pad = hit ?? null;
+    pad = hit;
+    squash = 1;
     if (hit) {
-      offset = Math.max(-hit.r * 0.55, Math.min(hit.r * 0.55, x - padX(next, hit)));
+      hit.touched = true;
       hit.age = 0;
+      hit.dip = 1;
+      rings.push({ x, row, t: 0 });
+      spray(5, 60, '#ffffff');
+      if (hit.sinker) {
+        play([392, 330], 0.06);
+        say('This pad is sinking! Hop off!');
+      } else play([240], 0.05, 'sine');
       if (hit.fly) {
         hit.fly = false;
         flies++;
-        play([700, 900, 1100], 0.08);
+        notes.push({ text: '+1 fly', x, row, t: 0 });
+        play([784, 988, 1319], 0.07);
       }
     } else {
       hearts = Math.min(3, hearts + 1);
-      play([523, 659, 784, 1047], 0.13);
+      notes.push({ text: `Pond ${row / POND} crossed!`, x, row, t: 0 });
+      spray(14, 130, '#ffe27a');
+      play([523, 659, 784, 1047], 0.11);
       say(`Pond ${row / POND} crossed!`);
     }
     if (row > best) store.set('puddle:best', (best = row));
     showScore();
+    useSaved();
+  }
+
+  /** A few drops thrown up around the frog. */
+  function spray(count: number, speed: number, fill: string, at = row) {
+    for (let k = 0; k < count && !calm; k++) {
+      const a = (k / count) * Math.PI * 2 + Math.random();
+      drops.push({ x: x + Math.cos(a) * 26, y: -at * STEP + 8 + Math.sin(a) * 14, vx: Math.cos(a) * speed * (0.6 + Math.random() * 0.8), vy: Math.sin(a) * speed * 0.5 - speed * (0.8 + Math.random()), life: 1, size: 3 + Math.random() * 4, fill });
+    }
   }
 
   function fall(at: number) {
-    splash = 0.9;
+    splash = SPLASH;
     splashAt = { x, row: at };
     hearts--;
-    play([300, 220, 150], 0.14, 'sine');
-    say(`Splash! ${hearts} hearts left.`);
+    rings.push({ x, row: at, t: 0 });
+    spray(16, 150, lookOf(at).shine, at);
+    spray(8, 100, '#ffffff', at);
+    play([300, 220, 150], 0.1, 'sine');
+    say(`Splash! ${plural(hearts, 'heart')} left.`);
     showScore();
   }
 
   function afterSplash() {
     if (hearts > 0) {
-      // Climb back onto the last pad.
+      // Climb back onto the last pad, which holds as well as any other from now on.
       if (pad) {
+        pad.sinker = false;
         pad.age = 0;
-        offset = 0;
+        pad.dip = 1;
       }
+      face = 0;
+      squash = 1;
+      if (pad) x = padX(getRow(row), pad, time);
+      useSaved();
       return;
     }
     over = true;
@@ -142,178 +189,117 @@ export default function start(root: HTMLElement) {
     ], [{ label: 'Play again', run: reset }, goHome]);
   }
 
-  canvas.addEventListener('pointerdown', (e) => {
-    if (popupOpen()) return;
-    jump((e.offsetX - view.left) / view.scale);
-  });
-  onKeys((key) => jump(x + (key === 'left' ? -125 : key === 'right' ? 125 : 0)));
-
-  function drawPad(c: CanvasRenderingContext2D, px: number, py: number, p: Pad, sink: number) {
-    c.save();
-    c.translate(px, py);
-    c.globalAlpha = 1 - sink * 0.6;
-    c.scale(1 - sink * 0.25, 0.72 * (1 - sink * 0.25));
-    oval(c, 0, 9, p.r, p.r, 'rgba(8,48,66,.28)');
-    c.beginPath();
-    c.moveTo(0, 0);
-    c.arc(0, 0, p.r, -1.2, Math.PI * 2 - 1.65);
-    c.closePath();
-    c.fillStyle = sink > 0.02 ? '#c9b44a' : '#5cb85a';
-    c.fill();
-    c.strokeStyle = 'rgba(255,255,255,.35)';
-    c.lineWidth = 3;
-    for (let a = 0; a < 5; a++) {
-      c.beginPath();
-      c.moveTo(0, 0);
-      c.lineTo(Math.cos(a * 1.05 - 0.4) * p.r * 0.75, Math.sin(a * 1.05 - 0.4) * p.r * 0.75);
-      c.stroke();
-    }
-    c.restore();
-    if (p.flower) {
-      for (let a = 0; a < 5; a++) oval(c, px - p.r * 0.72 + Math.cos(a * 1.26) * 8, py + 6 + Math.sin(a * 1.26) * 6, 7, 5, '#ffd3e2', a * 1.26);
-      circle(c, px - p.r * 0.72, py + 6, 4.5, '#ffc83d');
-    }
-    if (p.fly) {
-      const fy = py - 24 + Math.sin(time * 5 + p.base) * 5;
-      oval(c, px - 7, fy - 6, 8, 5, 'rgba(255,255,255,.85)', 0.5);
-      oval(c, px + 7, fy - 6, 8, 5, 'rgba(255,255,255,.85)', -0.5);
-      oval(c, px, fy, 6, 8, '#3a2f4a');
-    }
-  }
-
-  function drawFrog(c: CanvasRenderingContext2D, fx: number, fy: number, lift: number) {
-    const s = 1 + lift * 0.18;
-    oval(c, fx, fy + 6, 27 * (1 - lift * 0.3), 11, 'rgba(8,48,40,.3)');
-    c.save();
-    c.translate(fx, fy - 12 - lift * 46);
-    c.scale(s, s);
-    const kick = lift * 13;
-    oval(c, -22, 8 + kick, 9, 15 + kick * 0.5, '#e8842c', 0.45);
-    oval(c, 22, 8 + kick, 9, 15 + kick * 0.5, '#e8842c', -0.45);
-    oval(c, 0, 0, 25, 21, '#ff9d3f');
-    oval(c, 0, 8, 17, 11, '#ffe0ae');
-    for (const side of [-1, 1]) {
-      circle(c, side * 13, -17, 10, '#ff9d3f');
-      circle(c, side * 13, -18, 7, '#fff');
-      circle(c, side * 13, -19.5, 3.8, '#23202e');
-      oval(c, side * 17, 0, 4.5, 3, '#ff7a59');
-    }
-    c.beginPath();
-    c.arc(0, -4, 8, 0.35, Math.PI - 0.35);
-    c.strokeStyle = '#7a3d10';
-    c.lineWidth = 2.5;
-    c.lineCap = 'round';
-    c.stroke();
-    c.restore();
-  }
-
-  drawingLoop(canvas, (c, w, h, dt) => {
-    if (!popupOpen()) time += dt;
-    const here = getRow(row);
+  // ---- every frame
+  function move(dt: number) {
+    time += dt;
     if (hop) {
       hop.t += dt / HOP_TIME;
       if (hop.t >= 1) land();
     } else if (splash > 0) {
       splash -= dt;
       if (splash <= 0) afterSplash();
-    } else if (pad && !over) {
-      x = padX(here, pad) + offset;
-      if (here.sinkAfter < Infinity) {
-        pad.age += dt;
-        if (pad.age > here.sinkAfter) fall(row);
+    }
+    for (let i = Math.max(0, row - 4); i <= row + 1; i++) {
+      const r = getRow(i);
+      for (const p of r.pads) {
+        const under = p === pad && !hop && splash <= 0;
+        p.dip = Math.max(0, p.dip - dt * 6);
+        if (under || (p.sinker && p.touched)) p.age += dt;
+        else p.age = Math.max(0, p.age - dt * 4); // floats back up
+        if (under && !over && p.age > lastsFor(r, p)) fall(row);
       }
     }
+    if (pad && !hop && splash <= 0) x = padX(getRow(row), pad, time);
+    squash = Math.max(0, squash - dt * 7);
+    if (!hop) face *= Math.max(0, 1 - dt * 9);
+    camera += (row + (hop ? hop.t : 0) - camera) * Math.min(1, dt * 11);
+    for (const d of drops) {
+      d.life -= dt * 1.9;
+      d.x += d.vx * dt;
+      d.y += d.vy * dt;
+      d.vy += 620 * dt;
+    }
+    drops = drops.filter((d) => d.life > 0);
+    for (const list of [rings, notes]) for (const r of list) r.t += dt * 1.5;
+    rings = rings.filter((r) => r.t < 1);
+    notes = notes.filter((n) => n.t < 1.4);
+  }
 
+  drawingLoop(canvas, (c, w, h, dt) => {
     const scale = Math.min(w / WORLD, h / 600);
-    const left = (w - WORLD * scale) / 2;
-    view = { scale, left };
-    const tall = h / scale;
-    const progress = row + (hop ? hop.t : 0);
-    camera += (progress - camera) * Math.min(1, dt * 7);
-    const yOf = (i: number) => tall * 0.74 - (i - camera) * STEP;
+    view = { scale, left: (w - WORLD * scale) / 2, tall: h / scale };
+    if (!popupOpen()) move(dt);
 
-    c.fillStyle = WATER[Math.floor(Math.max(0, camera) / POND) % WATER.length];
-    c.fillRect(0, 0, w, h);
     c.save();
-    c.translate(left, 0);
+    c.translate(view.left, 0);
     c.scale(scale, scale);
-    const edge = left / scale;
+    const area = { edge: view.left / scale, top: 0, bottom: view.tall };
+    drawWater(c, area, yOf, camera, time);
+    const last = Math.ceil(camera + (view.tall * 0.74 + 60) / STEP);
+    const first = Math.max(0, Math.floor(camera - (view.tall * 0.26 + 90) / STEP));
 
-    // Ripples
-    c.strokeStyle = 'rgba(255,255,255,.16)';
-    c.lineWidth = 3;
-    c.lineCap = 'round';
-    const first = Math.floor(camera - (tall * 0.3) / STEP) - 1;
-    const last = Math.ceil(camera + (tall * 0.8) / STEP) + 1;
-    for (let i = first; i <= last; i++)
-      for (let k = Math.floor(-edge / 190); k < (WORLD + edge) / 190; k++) {
-        const rx = k * 190 + ((((i * 73) % 190) + 190) % 190) * 0.6 + Math.sin(time * 0.7 + i) * 8;
+    for (const r of rings)
+      for (const k of [1, 0.55]) {
         c.beginPath();
-        c.moveTo(rx, yOf(i) + 52);
-        c.quadraticCurveTo(rx + 17, yOf(i) + 45, rx + 34, yOf(i) + 52);
+        c.ellipse(r.x, yOf(r.row) + 6, 46 + r.t * 62 * k, (46 + r.t * 62 * k) * 0.7, 0, 0, 7);
+        c.strokeStyle = `rgba(255,255,255,${0.7 * (1 - r.t)})`;
+        c.lineWidth = 4 * (1 - r.t) + 1;
         c.stroke();
       }
-
-    for (let i = last; i >= Math.max(0, first); i--) {
+    for (let i = last; i >= first; i--) if (getRow(i).island) drawShore(c, i, yOf(i), area.edge, time);
+    drawBanks(c, area, yOf, camera, time);
+    const ready = !hop && splash <= 0 && !over;
+    for (let i = last; i >= first; i--) {
       const r = getRow(i);
       const y = yOf(i);
-      if (r.island) {
-        c.fillStyle = 'rgba(8,48,66,.25)';
-        c.fillRect(-edge, y - 22, WORLD + edge * 2, 70);
-        c.fillStyle = '#e8cf8e';
-        c.fillRect(-edge, y - 36, WORLD + edge * 2, 74);
-        c.fillStyle = '#7cc65a';
-        c.fillRect(-edge, y - 42, WORLD + edge * 2, 62);
-        for (let k = Math.floor(-edge / 74); k < (WORLD + edge) / 74; k++) {
-          const gx = k * 74 + ((k * k * 31) % 40);
-          circle(c, gx, y - 24 + ((k * k * 17) % 32), 4, k % 2 ? '#fff3b8' : '#ffd3e2');
-        }
-        if (i > 0) {
-          c.fillStyle = '#7a5230';
-          c.fillRect(505, y - 62, 8, 52);
-          c.fillStyle = '#fff6dd';
-          c.fillRect(470, y - 88, 78, 36);
-          c.fillStyle = '#3f2a17';
-          c.font = '700 22px Grandstander, sans-serif';
-          c.textAlign = 'center';
-          c.fillText(String(i), 509, y - 62);
-        }
-      }
+      if (r.island) drawIsland(c, i, y, area.edge);
       for (const p of r.pads) {
-        const on = p === pad && !hop;
-        const sink = on && r.sinkAfter < Infinity ? Math.max(0, p.age / r.sinkAfter - 0.35) / 0.65 : 0;
-        const wobble = sink > 0.5 ? Math.sin(time * 26) * 2 : 0;
-        const px = padX(r, p);
-        // On the first pond, a ring shows which pads are close enough.
-        if (i === row + 1 && i < POND && !hop && splash <= 0 && Math.abs(px - x) < REACH + 25) {
-          c.beginPath();
-          c.ellipse(px, y, p.r + 10, (p.r + 10) * 0.72, 0, 0, 7);
-          c.strokeStyle = 'rgba(255,246,200,.85)';
-          c.lineWidth = 4;
-          c.stroke();
-        }
-        drawPad(c, px + wobble, y, p, sink);
+        const sink = sunk(r, p);
+        const px = padX(r, p, time) + (sink > 0.55 && sink < 1 ? Math.sin(time * 40) * 1.6 : 0);
+        if (sink >= 1 && p === pad && splash > 0) continue;
+        drawPad(c, px, y, p, sink, lookOf(i), time);
+        if (i === row + 1 && ready && Math.abs(px - x) <= REACH) drawRing(c, px, y, p.r, time, p.sinker);
+        if (p === pad && ready && lastsFor(r, p) < Infinity) drawTimer(c, px, y, p.r, 1 - p.age / lastsFor(r, p));
+        if (p.fly) drawFly(c, px, y, time);
       }
     }
 
-    if (splash > 0) {
-      const t = 1 - splash / 0.9;
-      c.strokeStyle = `rgba(255,255,255,${1 - t})`;
-      c.lineWidth = 6;
-      for (const k of [1, 0.6]) {
-        c.beginPath();
-        c.ellipse(splashAt.x, yOf(splashAt.row), 20 + t * 70 * k, 12 + t * 42 * k, 0, 0, 7);
-        c.stroke();
-      }
-      for (let a = 0; a < 7; a++)
-        circle(c, splashAt.x + Math.cos(a) * t * 60, yOf(splashAt.row) - Math.sin(t * 3.1) * (40 + a * 7), 6 * (1 - t), '#e7fbff');
-    } else if (hop) {
-      drawFrog(c, hop.from + (hop.to - hop.from) * hop.t, yOf(row + hop.t), Math.sin(hop.t * Math.PI));
-    } else {
-      drawFrog(c, x, yOf(row), 0);
+    if (splash <= 0) {
+      const t = hop ? Math.min(1, hop.t) : 0;
+      // Quick off the mark, and straight onto the pad wherever it has drifted to
+      const eased = 1 - (1 - t) ** 1.7;
+      const to = hop ? (hop.pad ? padX(getRow(row + 1), hop.pad, time) : hop.x) : x;
+      const fx = hop ? hop.from + (to - hop.from) * eased : x;
+      const dip = pad && !hop ? pad.dip * 7 + Math.min(1, sunk(getRow(row), pad)) * 10 : 0;
+      const air = Math.sin(t * Math.PI);
+      drawFrog(c, fx, yOf(row + (hop ? eased : 0)) + dip, { air, squash, face, stretch: hop ? Math.sin(Math.min(1, t * 1.25) * Math.PI) : 0, blink: !hop && time % 3.4 > 3.25, look: Math.sin(time * 0.9) * 0.5 });
+    } else if (splash > SPLASH * 0.55) {
+      const t = (splash / SPLASH - 0.55) / 0.45;
+      oval(c, splashAt.x, yOf(splashAt.row) + 6, 44 - t * 16, (44 - t * 16) * 0.7, `rgba(255,255,255,${t * 0.6})`);
     }
+    for (const d of drops) {
+      c.globalAlpha = Math.min(1, d.life * 1.6);
+      circle(c, d.x, d.y + yOf(0), d.size * (0.5 + d.life / 2), d.fill);
+    }
+    c.globalAlpha = 1;
+    for (let i = first; i <= last; i++) drawNight(c, area, yOf, i, time);
+    c.textAlign = 'center';
+    c.textBaseline = 'middle';
+    c.lineJoin = 'round';
+    c.font = '800 30px Grandstander, sans-serif';
+    for (const n of notes) {
+      const nx = Math.max(140, Math.min(WORLD - 140, n.x));
+      const ny = yOf(n.row) - 66 - n.t * 34;
+      c.globalAlpha = Math.min(1, (1.4 - n.t) * 2.5);
+      c.strokeStyle = '#12302b';
+      c.lineWidth = 7;
+      c.strokeText(n.text, nx, ny);
+      c.fillStyle = '#ffe27a';
+      c.fillText(n.text, nx, ny);
+    }
+    c.globalAlpha = 1;
     c.restore();
   });
   reset();
-  $('#howto').textContent = 'Tap a lily pad to hop to it, or use the arrow keys. Yellow pads are sinking!';
+  $('#howto').textContent = 'Tap a ringed pad, or use the arrow keys. Brown pads sink when you land, so hop off fast!';
 }

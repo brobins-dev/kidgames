@@ -129,14 +129,14 @@ export function drawingLoop(canvas: HTMLCanvasElement, frame: (ctx: CanvasRender
 const KEYS: Record<string, string> = {
   ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down', ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', Space: 'go', Enter: 'go',
 };
-/** Arrow keys, WASD, Space and Enter. Buttons keep Space and Enter for themselves. */
-export function onKeys(run: (key: string) => void) {
+/** Arrow keys, WASD, Space and Enter. Buttons keep Space and Enter for themselves. `held` is true while a key repeats. */
+export function onKeys(run: (key: string, held: boolean) => void) {
   addEventListener('keydown', (e) => {
     const key = KEYS[e.code];
     if (!key || popupOpen() || e.ctrlKey || e.metaKey || e.altKey) return;
     if (key === 'go' && (e.target as Element).closest?.('button, a')) return;
     e.preventDefault();
-    if (!e.repeat || key !== 'go') run(key);
+    if (!e.repeat || key !== 'go') run(key, e.repeat);
   });
 }
 
