@@ -1,4 +1,4 @@
-// Checks the Rhythm Road songs: every bar adds up, the tune fits its chords, and the squares can be played.
+// Checks the Rhythm Road songs: the music adds up, the tune fits its chords, and the bars can be played.
 //   node scripts/check-rhythm-songs.ts
 import { chart, chord, LEVELS, perform, read } from '../src/games/rhythm-core.ts';
 import { songs } from '../src/games/rhythm-songs.ts';
@@ -40,17 +40,30 @@ for (const song of songs) {
       share[t.lane]++;
       const before = tiles[i - 1];
       if (!before) return;
-      if (before.time === t.time && before.lane === t.lane) fail(`${song.name} ${level.name} has two squares in one place`);
+      if (before.time === t.time && before.lane === t.lane) fail(`${song.name} ${level.name} has two bars in one place`);
       if (before.time !== t.time) gap = Math.min(gap, t.time - before.time);
       run = before.lane === t.lane ? run + 1 : 1;
       longest = Math.max(longest, run);
-      const same = tiles.slice(0, i).findLast((b) => b.lane === t.lane);
-      if (same && same.hold && same.time + same.hold > t.time) fail(`${song.name} ${level.name} has a square on top of a long one`);
     });
-    if (gap < level.gap - 0.01) fail(`${song.name} ${level.name} has squares ${gap.toFixed(3)}s apart`);
+    // Nothing may sit beside a long bar, except another long bar that matches it exactly.
+    for (const long of tiles) if (long.hold) for (const t of tiles) {
+      if (t === long || (t.time === long.time && t.hold === long.hold && t.lane !== long.lane)) continue;
+      if (t.time + t.hold > long.time - level.clear + 0.01 && t.time < long.time + long.hold + level.clear - 0.01) fail(`${song.name} ${level.name} has something beside the long bar at ${long.time.toFixed(2)}s`);
+    }
+    const holds = tiles.filter((t) => t.hold);
+    const slides = holds.filter((t) => t.turn);
+    for (const t of slides) {
+      if (Math.abs(t.to - t.lane) !== 1) fail(`${song.name} ${level.name} has a slide from lane ${t.lane} to ${t.to}`);
+      if (t.turn < 0.35 || t.turn > t.hold - 0.35) fail(`${song.name} ${level.name} has a slide that bends too close to its end`);
+      if (tiles.some((o) => o !== t && o.time === t.time)) fail(`${song.name} ${level.name} has something beside a slide`);
+    }
+    if (slides.length < 2) fail(`${song.name} ${level.name} has only ${slides.length} slides`);
+    const pairs = holds.filter((t) => tiles.some((o) => o !== t && o.time === t.time)).length / 2;
+    if (holds.length < tiles.length * 0.2) fail(`${song.name} ${level.name} has only ${holds.length} long bars of ${tiles.length}`);
+    if (gap < level.gap - 0.01) fail(`${song.name} ${level.name} has bars ${gap.toFixed(3)}s apart`);
     if (longest > 5) fail(`${song.name} ${level.name} has ${longest} in a row in one lane`);
     if (Math.min(...share) < tiles.length * 0.15) fail(`${song.name} ${level.name} hardly uses one lane: ${share}`);
-    return `${level.name} ${tiles.length} (${(tiles.length / length).toFixed(1)}/s, closest ${gap.toFixed(2)}s, lanes ${share})`;
+    return `${level.name} ${tiles.length} (${(tiles.length / length).toFixed(1)}/s, ${holds.length} long, ${pairs} pairs, ${slides.length} slides, lanes ${share})`;
   });
   console.log(`${song.name}: ${Math.round(length)}s, notes ${low}-${high}, ${fits}/${strong} strong notes in the chord. ${counts.join(' | ')}`);
 }

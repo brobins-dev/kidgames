@@ -1,5 +1,5 @@
-// All the drawing for Rhythm Road: the night stage, the band of little monsters, the road and its squares.
-import type { Tile } from './rhythm-core';
+// All the drawing for Rhythm Road: the night stage, the band of little monsters, the road and its bars.
+import { BEND, type Tile } from './rhythm-core';
 import { circle, oval } from './shared';
 
 type Ctx = CanvasRenderingContext2D;
@@ -9,24 +9,32 @@ export const LANES = [
   { fill: '#2fd3c6', light: '#a0f3ea', dark: '#0a7d78' },
 ];
 const TAU = Math.PI * 2;
-const FAR = 0.44; // how wide the road is at the back, compared with the front
+const FAR = 0.62; // how wide the road is at the back, compared with at the line
 const DEEP = (1 - FAR) / FAR;
 
-export interface Place { w: number; h: number; wide: number; mid: number; hit: number; top: number; sky: number }
+/** `hit` is how far down the line across the road is. `end` is where the road leaves the screen, as a `z`. */
+export interface Place { w: number; h: number; wide: number; mid: number; hit: number; top: number; sky: number; low: number; end: number }
 export function place(w: number, h: number): Place {
-  const hit = h - Math.min(112, Math.max(48, h * 0.17));
   const top = h * (h < 420 ? 0.22 : 0.25);
-  return { w, h, wide: Math.min(w * 0.97, Math.max(h * 0.78, 320), 580), mid: w / 2, hit, top, sky: (top - FAR * hit) / (1 - FAR) };
+  const hit = top + (h - top) * 0.55;
+  const sky = (top - FAR * hit) / (1 - FAR);
+  const low = (h - sky) / (hit - sky);
+  return { w, h, wide: Math.min(w * 0.96, Math.max(h * 0.9, 340), 660) / low, mid: w / 2, hit, top, sky, low, end: (1 / low - 1) / DEEP };
 }
-/** `z` is 0 on the line and 1 at the back of the road. */
-const size = (z: number) => 1 / (1 + DEEP * Math.max(z, -0.42));
+/** `z` is 0 on the line, 1 at the back of the road, and below 0 past the line. */
+const size = (z: number) => 1 / (1 + DEEP * Math.max(z, -0.9));
 const yAt = (p: Place, s: number) => p.sky + (p.hit - p.sky) * s;
 const xAt = (p: Place, edge: number, s: number) => p.mid + (edge / 3 - 0.5) * p.wide * s;
-export function laneAt(p: Place, x: number, y: number) {
-  const s = Math.min(1.3, Math.max(FAR, (y - p.sky) / (p.hit - p.sky)));
-  return Math.min(2, Math.max(0, Math.floor(((x - p.mid) / (p.wide * s) + 0.5) * 3)));
+export const yOf = (p: Place, z: number) => yAt(p, size(z));
+/** The lane under a finger, and how far along the road it is. */
+export function under(p: Place, x: number, y: number) {
+  const s = Math.min(p.low, Math.max(FAR, (y - p.sky) / (p.hit - p.sky)));
+  return { lane: Math.min(2, Math.max(0, Math.floor(((x - p.mid) / (p.wide * s) + 0.5) * 3))), z: (1 / s - 1) / DEEP };
 }
-export const padAt = (p: Place, lane: number) => ({ x: xAt(p, lane + 0.5, 1), y: p.hit, r: p.wide / 6 });
+export function spot(p: Place, lane: number, z: number) {
+  const s = size(z);
+  return { x: xAt(p, lane + 0.5, s), y: yAt(p, s), r: (p.wide / 6) * s };
+}
 
 /** A four-sided piece of road with rounded corners, from `z` = near to far. */
 function slab(c: Ctx, p: Place, left: number, right: number, near: number, far: number, round: number, down = 0) {
@@ -37,6 +45,26 @@ function slab(c: Ctx, p: Place, left: number, right: number, near: number, far: 
   c.beginPath();
   c.moveTo((points[0][0] + points[1][0]) / 2, points[0][1] + down);
   for (let k = 1; k < 5; k++) c.arcTo(points[k % 4][0], points[k % 4][1] + down, points[(k + 1) % 4][0], points[(k + 1) % 4][1] + down, Math.max(0, r));
+  c.closePath();
+}
+
+/** The same, for a slide: `bend` gives how many lanes across the bar has moved at each `z`. */
+function ribbon(c: Ctx, p: Place, left: number, right: number, near: number, far: number, round: number, down: number, bend: (z: number) => number) {
+  const middle = (left + right) / 2;
+  const half = (right - left) / 2;
+  const depth = (s: number) => round / (DEEP * (p.hit - p.sky) * s); // the rounded ends, measured along the road
+  const steps = 48;
+  const points = Array.from({ length: steps + 1 }, (_, k) => {
+    // More points near the ends, where the corners are
+    const z = near + (far - near) * (0.5 - 0.5 * Math.cos((k / steps) * Math.PI));
+    const s = size(z);
+    const inset = (end: number, r: number) => (end < r ? (1 - Math.sqrt(Math.max(0, 1 - (1 - end / r) ** 2))) * (round / (p.wide / 3)) : 0);
+    const narrow = Math.max(inset(z - near, depth(size(near))), inset(far - z, depth(size(far))));
+    return { s, across: middle + bend(z), reach: half - narrow };
+  });
+  c.beginPath();
+  for (const q of points) c.lineTo(xAt(p, q.across - q.reach, q.s), yAt(p, q.s) + down);
+  for (const q of points.reverse()) c.lineTo(xAt(p, q.across + q.reach, q.s), yAt(p, q.s) + down);
   c.closePath();
 }
 
@@ -92,7 +120,7 @@ function drawStage(c: Ctx, p: Place, sky: readonly [string, string]) {
     for (let k = -14; k <= 17; k++) {
       to.beginPath();
       to.moveTo(xAt(p, k, FAR), p.top);
-      to.lineTo(xAt(p, k, 1.35), yAt(p, 1.35));
+      to.lineTo(xAt(p, k, p.low), p.h);
       to.stroke();
     }
     stage = { key, picture };
@@ -101,12 +129,12 @@ function drawStage(c: Ctx, p: Place, sky: readonly [string, string]) {
 }
 
 function speakers(c: Ctx, p: Place, bump: number) {
-  const room = (p.w - p.wide) / 2;
+  const room = (p.w - p.wide * p.low) / 2;
   if (room < 90) return;
   const wide = Math.min(room * 0.62, 150);
   const tall = Math.min(wide * 1.75, p.h * 0.6);
   for (const side of [-1, 1]) {
-    const x = p.mid + side * (p.wide / 2 + room * 0.52);
+    const x = p.mid + side * ((p.wide * p.low) / 2 + room * 0.52);
     const y = p.h - tall * 0.62 - p.h * 0.04;
     c.fillStyle = 'rgba(0,0,0,.3)';
     c.beginPath();
@@ -233,7 +261,7 @@ function singer(c: Ctx, lane: number, x: number, y: number, u: number, hop: numb
 
 export interface View {
   time: number; ahead: number; tiles: Tile[]; beats: number[];
-  down: boolean[]; glow: number[]; sing: number[];
+  glow: number[]; sing: number[];
   beat: number; // how far through the current beat, 0 to 1
   power: number; // 0 to 3, from the streak
   calm: boolean; keys: boolean;
@@ -247,23 +275,23 @@ export function drawRoad(c: Ctx, p: Place, v: View) {
   speakers(c, p, thump);
 
   // The road
-  slab(c, p, -0.09, 3.09, -0.6, 1, 0);
+  slab(c, p, -0.09, 3.09, -0.9, 1, 0);
   c.fillStyle = '#7d5cc9';
   c.fill();
-  slab(c, p, 0, 3, -0.6, 1, 0);
+  slab(c, p, 0, 3, -0.9, 1, 0);
   c.fillStyle = '#191030';
   c.fill();
   for (let lane = 0; lane < 3; lane++) {
-    slab(c, p, lane, lane + 1, -0.6, 1, 0);
+    slab(c, p, lane, lane + 1, -0.9, 1, 0);
     c.fillStyle = LANES[lane].fill;
-    c.globalAlpha = 0.09 + v.glow[lane] * 0.2 + (v.down[lane] ? 0.1 : 0);
+    c.globalAlpha = 0.09 + v.glow[lane] * 0.22;
     c.fill();
   }
   c.globalAlpha = 1;
   // Lines across the road on every beat, and between the lanes
   v.beats.forEach((at, i) => {
     const z = (at - v.time) / v.ahead;
-    if (z < -0.5 || z > 1) return;
+    if (z < p.end || z > 1) return;
     const s = size(z);
     c.fillStyle = i % 4 ? 'rgba(255,255,255,.1)' : 'rgba(255,255,255,.26)';
     c.fillRect(xAt(p, 0, s), yAt(p, s), p.wide * s, Math.max(1, 2.5 * s));
@@ -273,7 +301,7 @@ export function drawRoad(c: Ctx, p: Place, v: View) {
   for (const edge of [1, 2]) {
     c.beginPath();
     c.moveTo(xAt(p, edge, FAR), p.top);
-    c.lineTo(xAt(p, edge, 1.7), yAt(p, 1.7));
+    c.lineTo(xAt(p, edge, p.low), p.h);
     c.stroke();
   }
   if (v.power) {
@@ -283,79 +311,134 @@ export function drawRoad(c: Ctx, p: Place, v: View) {
     for (const edge of [-0.045, 3.045]) {
       c.beginPath();
       c.moveTo(xAt(p, edge, FAR), p.top);
-      c.lineTo(xAt(p, edge, 1.7), yAt(p, 1.7));
+      c.lineTo(xAt(p, edge, p.low), p.h);
       c.stroke();
     }
   }
 
   // The band
-  const u = Math.min((p.wide * FAR) / 3 * 1.12, p.top * 0.66);
+  const u = Math.min((p.wide * FAR) / 3 * 1.05, p.top * 0.66);
   for (const lane of [0, 2, 1]) {
     const phase = (v.beat + (lane === 1 ? 0.5 : 0)) % 1;
     singer(c, lane, p.mid + (lane - 1) * u * 1.06, p.top + 3, u, v.calm ? 0 : Math.sin(phase * Math.PI), v.sing[lane]);
   }
 
-  // The places to press
+  // The line: tap a bar as it crosses for the most points
   const lane3 = p.wide / 3;
-  const thick = (lane3 * 0.66) / (2 * DEEP * (p.hit - p.sky));
+  const thick = Math.min(0.068, (lane3 * 0.56) / (2 * DEEP * (p.hit - p.sky))); // never so deep that they touch
+  const left = xAt(p, 0, 1);
+  const bar = Math.max(8, lane3 * 0.11);
+  c.fillStyle = 'rgba(255,255,255,.16)';
+  c.fillRect(left, p.hit - bar * 1.5, p.wide, bar * 3);
   for (let lane = 0; lane < 3; lane++) {
-    slab(c, p, lane + 0.05, lane + 0.95, -thick * 1.05, thick * 1.05, lane3 * 0.17);
-    c.fillStyle = v.down[lane] ? LANES[lane].fill : '#2a1d4a';
+    c.fillStyle = v.glow[lane] > 0.3 ? '#fff' : LANES[lane].light;
+    c.fillRect(left + lane * lane3, p.hit - bar / 2, lane3, bar);
+    if (!v.keys) continue;
+    // An arrow just past the line, for people with a keyboard
+    const { x, y } = spot(p, lane, -0.13);
+    const r = lane3 * 0.11;
+    c.save();
+    c.translate(x, y);
+    c.rotate(lane === 1 ? Math.PI / 2 : lane ? 0 : Math.PI);
+    c.globalAlpha = 0.75;
+    c.beginPath();
+    c.moveTo(r, 0);
+    c.lineTo(-r * 0.7, -r);
+    c.lineTo(-r * 0.7, r);
+    c.closePath();
+    c.fillStyle = LANES[lane].light;
     c.fill();
-    c.strokeStyle = LANES[lane].light;
-    c.lineWidth = v.down[lane] ? 6 : 4;
-    c.stroke();
-    const { x, y } = padAt(p, lane);
-    const ink = v.down[lane] ? '#fff' : LANES[lane].fill;
-    if (v.keys) {
-      // An arrow for people with a keyboard
-      const r = lane3 * 0.14;
-      c.save();
-      c.translate(x, y);
-      c.rotate(lane === 1 ? Math.PI / 2 : lane ? 0 : Math.PI);
-      c.beginPath();
-      c.moveTo(r, 0);
-      c.lineTo(-r * 0.7, -r);
-      c.lineTo(-r * 0.7, r);
-      c.closePath();
-      c.fillStyle = ink;
-      c.fill();
-      c.restore();
-    } else badge(c, lane, x, y, lane3 * 0.16, 0.8, ink);
+    c.restore();
+  }
+  c.fillStyle = '#fff';
+  for (const side of [-1, 1]) {
+    // Pointers at each end
+    const x = p.mid + side * (p.wide / 2 + bar * 0.6);
+    c.beginPath();
+    c.moveTo(x, p.hit);
+    c.lineTo(x + side * bar * 1.7, p.hit - bar * 1.2);
+    c.lineTo(x + side * bar * 1.7, p.hit + bar * 1.2);
+    c.fill();
   }
 
-  // The squares, far ones first
+  // The bars, far ones first
   for (let i = v.tiles.length - 1; i >= 0; i--) {
     const t = v.tiles[i];
     const z = (t.time - v.time) / v.ahead;
-    const tail = t.hold ? (t.time + t.hold - v.time) / v.ahead : z;
-    if (z > 1.02 || tail < -0.42 || (t.state === 'hit' && tail <= 0)) continue;
+    const tail = z + t.hold / v.ahead;
+    if (z > 1.02 || tail < p.end - 0.12) continue;
+    const caught = t.state === 'hit';
+    // A quick bar that was tapped early rides on to the line, then sings. Otherwise it's gone.
+    if (caught && !t.hold && z <= 0) continue;
     const { fill, light, dark } = LANES[t.lane];
     const gone = t.state === 'missed';
-    c.globalAlpha = gone ? 0.35 : Math.min(1, (1.02 - z) * 9);
-    if (t.hold && tail > -0.4) {
-      slab(c, p, t.lane + 0.32, t.lane + 0.68, t.state === 'hit' ? 0 : z, Math.min(1, tail), lane3 * 0.12);
-      c.fillStyle = gone ? '#8a83a0' : t.state === 'hit' && v.down[t.lane] ? light : fill;
-      c.fill();
-      c.strokeStyle = dark;
-      c.lineWidth = 2;
-      c.stroke();
-    }
-    if (t.state === 'hit' || z < -0.42) continue;
+    const dropped = t.hold > 0 && caught && (!t.by || t.off) && !t.done;
     const s = size(z);
-    const deep = thick / Math.sqrt(s); // a little deeper far away, so they stay easy to see
-    const near = z - deep;
-    const far = Math.min(1.05, z + deep);
-    slab(c, p, t.lane + 0.08, t.lane + 0.92, near, far, lane3 * 0.17, 8 * s);
-    c.fillStyle = gone ? '#3f3a52' : dark;
+    const near = z - thick / Math.sqrt(s);
+    const far = Math.min(1.04, tail + thick / Math.sqrt(size(tail)));
+    const alpha = (gone || dropped ? 0.45 : t.done ? 0.6 : 1) * Math.min(1, (1.02 - z) * 9);
+    c.globalAlpha = alpha;
+    const bent = z + t.turn / v.ahead;
+    const bend = (at: number) => {
+      const f = Math.min(1, Math.max(0, ((at - bent) * v.ahead) / BEND + 0.5));
+      return (t.to - t.lane) * f * f * (3 - 2 * f);
+    };
+    const body = (l: number, r: number, from: number, to: number, round: number, down = 0) =>
+      t.turn ? ribbon(c, p, t.lane + l, t.lane + r, from, to, round, down, bend) : slab(c, p, t.lane + l, t.lane + r, from, to, round, down);
+    /** A slide changes from one lane's colour to the other's where it bends. */
+    const paint = (one: string, two: string) => {
+      if (!t.turn) return one;
+      const [low, high] = [yOf(p, near), yOf(p, far)];
+      const fade = c.createLinearGradient(0, low, 0, high);
+      const at = (k: number) => Math.min(1, Math.max(0, (yOf(p, bent + (k * BEND) / 2 / v.ahead) - low) / (high - low || 1)));
+      fade.addColorStop(at(-1), one);
+      fade.addColorStop(at(1), two);
+      return fade;
+    };
+    const next = LANES[t.to];
+    body(0.08, 0.92, near, far, lane3 * 0.17, 8 * s);
+    c.fillStyle = gone ? '#3f3a52' : paint(dark, next.dark);
     c.fill();
-    slab(c, p, t.lane + 0.08, t.lane + 0.92, near, far, lane3 * 0.17);
-    c.fillStyle = gone ? '#8a83a0' : fill;
+    body(0.08, 0.92, near, far, lane3 * 0.17);
+    c.fillStyle = gone ? '#8a83a0' : caught && (!t.hold || t.by) ? paint(light, next.light) : paint(fill, next.fill);
     c.fill();
-    c.strokeStyle = gone ? '#a9a3bb' : light;
-    c.lineWidth = 3.5 * s;
+    c.strokeStyle = gone ? '#a9a3bb' : caught ? '#fff' : paint(light, next.light);
+    c.lineWidth = (caught ? 5 : 3.5) * Math.min(1.2, s);
     c.stroke();
-    badge(c, t.lane, xAt(p, t.lane + 0.5, s), yAt(p, s), lane3 * 0.19 * s, 0.8, '#fff');
+    if (t.hold) {
+      // A stripe up the middle shows it's one to hold, and fills up while it is held
+      const from = z + 0.1;
+      const to = Math.min(1, tail);
+      if (to > from) {
+        body(0.42, 0.58, from, to, lane3 * 0.08);
+        c.fillStyle = gone ? '#a9a3bb' : caught ? '#fff' : paint(dark, next.dark);
+        c.globalAlpha = alpha * (caught ? 1 : 0.55);
+        c.fill();
+        c.globalAlpha = alpha;
+      }
+    }
+    if (t.turn && bent > p.end && bent < 0.98) {
+      // Arrowheads pointing the way to slide
+      const at = size(bent);
+      const r = lane3 * 0.17 * at;
+      const way = t.to - t.lane;
+      c.lineCap = c.lineJoin = 'round';
+      const x = xAt(p, (t.lane + t.to) / 2 + 0.5, at);
+      const y = yAt(p, at);
+      c.lineWidth = r * 0.42 + 5 * at;
+      for (const ink of [dark, gone ? '#cfc8e6' : '#fff']) {
+        c.strokeStyle = ink;
+        c.beginPath();
+        for (const k of [-0.55, 0.55]) {
+          c.moveTo(x + way * r * (k - 0.35), y - r * 0.75);
+          c.lineTo(x + way * r * (k + 0.35), y);
+          c.lineTo(x + way * r * (k - 0.35), y + r * 0.75);
+        }
+        c.stroke();
+        c.lineWidth = r * 0.42;
+      }
+    }
+    if (z > -0.8) badge(c, t.lane, xAt(p, t.lane + 0.5, s), yAt(p, s), lane3 * 0.17 * s, 0.8, caught ? dark : '#fff');
   }
   c.globalAlpha = 1;
 }

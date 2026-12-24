@@ -12,5 +12,5 @@ export const games = [
   { slug: 'tidy-tides', name: 'Tidy Tides', blurb: 'Sort the sea treasure', description: 'Sort shells, starfish and pearls into matching jars. 30 free puzzles with no ads.' },
   { slug: 'pixel-patch', name: 'Pixel Patch', blurb: 'Find the hidden picture', description: 'Use the number clues to uncover hidden pictures. 22 free puzzles with no ads.' },
   { slug: 'castle-chess', name: 'Castle Chess', blurb: 'Play against the computer', description: 'Play real chess against eight computer opponents, from a gentle Duckling to a fierce Dragon. Free, with no ads.' },
-  { slug: 'rhythm-road', name: 'Rhythm Road', blurb: 'Tap along to the music', description: 'Tap the squares in time to ten tunes, or play along to a song you own. A free music game with no ads.' },
+  { slug: 'rhythm-road', name: 'Rhythm Road', blurb: 'Tap along to the music', description: 'Tap the bars in time to ten tunes, or play along to a song you own. A free music game with no ads.' },
 ] as const;

@@ -1,17 +1,42 @@
-// The rules of Rhythm Road, with no drawing or sound: turning a song into squares and a backing band.
+// The rules of Rhythm Road, with no drawing or sound: turning a song into bars to tap and a backing band.
 import type { Beat, Song } from './rhythm-songs';
 
+/** `gap`: the least time between bars. `ahead`: how long a bar takes to reach the line.
+ * `clear`: nothing else comes this close to a long bar, before or after, in any lane.
+ * `rest`: how many short bars come between long ones. `pairs`: every how many long bars there are two together.
+ * `slides`: every how many of the other long bars bend into the next lane. */
 export const LEVELS = [
-  { name: 'Easy', gap: 0.55, ahead: 2.5, late: 0.26, doubles: false, holds: false },
-  { name: 'Medium', gap: 0.3, ahead: 2, late: 0.2, doubles: false, holds: true },
-  { name: 'Hard', gap: 0.17, ahead: 1.5, late: 0.15, doubles: true, holds: true },
+  { name: 'Easy', gap: 0.55, ahead: 2.2, clear: 0.44, rest: 2, pairs: 0, slides: 3, doubles: false },
+  { name: 'Medium', gap: 0.3, ahead: 1.75, clear: 0.36, rest: 3, pairs: 4, slides: 2, doubles: false },
+  { name: 'Hard', gap: 0.17, ahead: 1.35, clear: 0.3, rest: 5, pairs: 3, slides: 1, doubles: true },
 ] as const;
 export type Level = (typeof LEVELS)[number];
-export const PERFECT = 0.08;
+export const PERFECT = 0.1;
+/** How long the bend of a slide lasts, and how early or late a finger may follow it. */
+export const BEND = 0.6;
+export const SLACK = 0.34;
+/** Whether a finger in this lane is on the bar at this moment of the song. */
+export const onBar = (t: Tile, lane: number, time: number) =>
+  !t.turn ? lane === t.lane : (lane === t.lane && time < t.time + t.turn + SLACK) || (lane === t.to && time > t.time + t.turn - SLACK);
+/** How far from the line, in seconds, a bar can be and still be meant by a key or a tap beside it. */
+export const REACH = 0.3;
 
 export type Kind = 'kick' | 'snare' | 'hat' | 'crash' | 'click' | 'bass' | 'chord' | 'pick' | 'lead';
 export interface Sound { time: number; kind: Kind; midi: number; len: number; loud: number }
-export interface Tile { time: number; lane: number; midi: number; len: number; hold: number; state: 'coming' | 'hit' | 'missed' }
+export interface Tile {
+  time: number; lane: number; midi: number; len: number;
+  /** How long to keep holding, or 0 for a quick tap. */
+  hold: number;
+  /** For a slide: how long after the start it bends, and the lane it bends into. Otherwise 0 and the same lane. */
+  turn: number; to: number;
+  /** Notes of the tune that sound only while the bar is held. */
+  inside: Note[];
+  state: 'coming' | 'hit' | 'missed';
+  /** Which finger or key is holding it, when that finger will have reached its end, and whether it has. */
+  by?: string; until?: number; done?: boolean;
+  /** For a slide: whether the finger has followed the bend, and whether it is in the wrong lane just now. */
+  slid?: boolean; off?: boolean;
+}
 export interface Chart { tiles: Tile[]; band: Sound[]; beats: number[]; length: number }
 /** `extra` notes only turn up on Hard, to fill in the long notes. */
 export interface Note { time: number; midi: number; len: number; weight: number; extra?: boolean }
@@ -132,25 +157,63 @@ export function lanes(notes: { midi: number }[]) {
 
 export function squares(notes: Note[], level: Level): Tile[] {
   const picked = thin(notes.filter((n) => level.doubles || !n.extra), level.gap);
-  const where = lanes(picked);
-  const tiles = picked.map((n, i): Tile => {
-    const hold = Math.min(n.len, (picked[i + 1]?.time ?? 1e9) - n.time) - 0.25;
-    return { time: n.time, lane: where[i], midi: n.midi, len: n.len, hold: level.holds && hold > 0.4 ? hold : 0, state: 'coming' };
-  });
-  if (level.doubles) for (const [i, n] of picked.entries()) {
-    // Two at once on the big notes
-    if (n.weight < 4.5 || (tiles[i + 1]?.time ?? 1e9) - n.time < 0.4) continue;
-    tiles.push({ ...tiles[i], lane: (where[i] + 1 + (i % 2)) % 3, midi: n.midi - 12, hold: 0 });
+  const kept: { note: Note; hold: number }[] = [];
+  let since = 0; // short bars since the last long one
+  let longs = 0;
+  for (let i = 0; i < picked.length; ) {
+    const note = picked[i];
+    const until = (k: number) => (k < picked.length ? picked[k].time - note.time : Math.max(note.len, 1.2));
+    let end = i + 1;
+    let hold = 0;
+    if (since >= level.rest) {
+      // Time for a long one: it takes the place of the next few short ones.
+      const want = [1.2, 1.7, 1][longs % 3];
+      while (end < picked.length && until(end) < want) end++;
+      hold = Math.min(until(end) - level.clear, 2.4);
+    } else if (note.len >= 0.7) hold = Math.min(note.len, until(end) - level.clear); // the tune has a long note here anyway
+    if (hold < 0.5) {
+      kept.push({ note, hold: 0 });
+      since++;
+      i++;
+      continue;
+    }
+    while (kept.length && !kept.at(-1)!.hold && note.time - kept.at(-1)!.note.time < level.clear) kept.pop();
+    kept.push({ note, hold });
+    since = 0;
+    longs++;
+    i = end;
   }
+  const where = lanes(kept.map((k) => k.note));
+  const tiles = kept.map(({ note, hold }, i): Tile => ({ time: note.time, lane: where[i], midi: note.midi, len: note.len, hold, turn: 0, to: where[i], inside: [], state: 'coming' }));
+  let long = 0;
+  let single = 0;
+  let short = 0;
+  tiles.slice().forEach((t, i) => {
+    // Two at once are always the same: both quick, or both held for just as long.
+    const alone = Math.min(t.time - (tiles[i - 1]?.time ?? -9), (kept[i + 1]?.note.time ?? 1e9) - t.time) >= 0.4;
+    const pair = t.hold ? level.pairs > 0 && ++long % level.pairs === 0 : level.doubles && alone && kept[i].note.weight >= 4 && ++short % 3 === 0;
+    if (t.hold >= 1 && !pair && ++single % level.slides === 0) {
+      // Bend where the tune moves, as near the middle as possible.
+      const middle = t.time + t.hold / 2;
+      const inside = notes.filter((n) => !n.extra && n.time > t.time + 0.4 && n.time < t.time + t.hold - 0.4);
+      const move = inside.sort((a, b) => Math.abs(a.time - middle) - Math.abs(b.time - middle))[0];
+      t.turn = (move?.time ?? middle) - t.time;
+      t.to = t.lane !== 1 ? 1 : (move?.midi ?? 0) >= t.midi ? 2 : 0;
+    }
+    if (pair) tiles.push({ ...t, lane: (t.lane + 1 + (i % 2)) % 3, midi: t.midi - 12, inside: [] });
+  });
   return tiles.sort((a, b) => a.time - b.time || a.lane - b.lane);
 }
 
 export function chart(song: Song, level: Level): Chart {
   const { tune, band, beats, length } = perform(song);
   const tiles = squares(tune, level);
-  const taken = new Set(tiles.map((t) => t.time));
-  // Notes too quick for this level play themselves.
-  for (const n of tune) if (!n.extra && !taken.has(n.time)) band.push({ time: n.time, kind: 'lead', midi: n.midi, len: n.len, loud: 0.7 });
+  for (const n of tune) {
+    if (n.extra || tiles.some((t) => t.time === n.time)) continue;
+    const holder = tiles.find((t) => t.hold && n.time > t.time && n.time < t.time + t.hold);
+    if (holder) holder.inside.push(n);
+    else band.push({ time: n.time, kind: 'lead', midi: n.midi, len: n.len, loud: 0.7 }); // too quick for this level, so it plays itself
+  }
   return { tiles, band: band.sort((a, b) => a.time - b.time), beats, length };
 }
 
