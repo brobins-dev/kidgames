@@ -180,7 +180,7 @@ h3 + .levels small { font-size: 0.72rem; letter-spacing: 0; }
 .pad.red { --dim: #b5364c; --deep: #8a2136; --edge: #561020; --lit: #ff4f66; --core: #ffe3e6; }
 .pad.green { --dim: #26874f; --deep: #166438; --edge: #0a3d20; --lit: #34d873; --core: #e0ffe9; }
 [data-turn='yours'] .pad { filter: brightness(1.16); }
-.pad::before { content: ''; position: absolute; inset: 0; border-radius: inherit; background: radial-gradient(circle, var(--core), var(--lit) 62%); box-shadow: 0 0 2.8rem 0.5rem var(--lit); opacity: 0; transition: opacity 0.16s; }
+.pad::before { content: ''; position: absolute; inset: 0; border-radius: inherit; background: radial-gradient(circle, var(--core), var(--lit) 62%); box-shadow: 0 0 2.8rem 0.5rem var(--lit); opacity: 0; transition: opacity var(--fade, 0.16s); }
 .pad::after { content: ''; position: absolute; inset: 0; border-radius: inherit; border: 5px solid var(--core); opacity: 0; pointer-events: none; }
 .pad svg { position: absolute; inset: 0; margin: auto; width: 46%; height: 46%; overflow: visible; fill: var(--lit); fill-opacity: 0.75; stroke: var(--edge); stroke-width: 6; stroke-linejoin: round; paint-order: stroke; }
 .pad.lit { z-index: 1; transform: translateY(0.3rem); filter: none; }
@@ -189,11 +189,16 @@ h3 + .levels small { font-size: 0.72rem; letter-spacing: 0; }
 .pad.lit svg { fill: #fff; fill-opacity: 1; }
 @keyframes echo { from { opacity: 0.9; } to { opacity: 0; transform: scale(1.4); } }
 .pad:focus-visible, .echo-lights .tools :focus-visible { outline: 4px solid #fff; outline-offset: 3px; }
-.hub { position: absolute; z-index: 2; inset: 0; margin: auto; width: 31%; height: 31%; display: grid; align-content: center; justify-items: center; border-radius: 50%; background: #1a1140; box-shadow: 0 0 0 0.35rem #1a1140, 0 0.4rem 1rem rgb(0 0 0 / 0.5); pointer-events: none; font-family: Grandstander, sans-serif; line-height: 1; }
+.hub { position: absolute; z-index: 2; inset: 0; margin: auto; width: 31%; height: 31%; display: grid; align-content: center; justify-items: center; border-radius: 50%; background: #1a1140; box-shadow: 0 0 0 0.35rem #1a1140, 0 0.4rem 1rem rgb(0 0 0 / 0.5); pointer-events: none; font-family: Grandstander, sans-serif; line-height: 1; transition: transform 0.2s; }
 .hub b { font-size: 12cqmin; font-weight: 800; }
 .hub small { font-size: 4cqmin; font-weight: 700; color: #cfc4f5; }
 .hub svg { position: absolute; inset: 0; fill: none; stroke: #43328a; stroke-width: 7; transform: rotate(-90deg); }
 .hub .done { stroke: #ffc83d; transition: stroke-dasharray 0.15s; }
+/* Passing it on: the middle becomes a big badge for the next player. The time matches HANDOVER in echo-lights.ts. */
+[data-turn='pass'] .hub { background: #ffc83d; color: var(--ink); transform: scale(1.3); }
+[data-turn='pass'] .hub small { color: inherit; }
+[data-turn='pass'] .hub svg { stroke: #e3a512; }
+[data-turn='pass'] .hub .done { stroke: #fff; transition: stroke-dasharray 2.3s linear; }
 [data-turn='menu'] .hub b, [data-turn='menu'] .hub small, [data-turn='menu'] .tools { visibility: hidden; }
 .echo-lights .tools { grid-row: 4; padding-top: 0.6rem; }
 .curtain { position: absolute; inset: 0; z-index: 3; display: grid; overflow: auto; padding: 0.75rem; background: rgb(18 11 46 / 0.62); }
@@ -203,7 +208,6 @@ h3 + .levels small { font-size: 0.72rem; letter-spacing: 0; }
 .card h2 { font-size: 1.75rem; line-height: 1.15; font-weight: 800; }
 .card p { font-size: 1.1rem; line-height: 1.35; }
 .card :focus-visible { outline-color: #0b5f55; }
-.card > .big { width: 100%; }
 .modes { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; width: 100%; }
 .mode { display: grid; justify-items: center; gap: 0.2rem; padding: 1rem 0.5rem 0.9rem; border: 0; border-radius: 1.4rem; background: #ffc83d; box-shadow: 0 5px 0 #c98f0c; color: var(--ink); font-size: 1rem; }
 .mode + .mode { background: #7fd6ff; box-shadow: 0 5px 0 #3b93c4; }
@@ -418,7 +422,6 @@ h3 + .levels small { font-size: 0.72rem; letter-spacing: 0; }
   .card { width: min(100%, 32rem); gap: 0.45rem; padding: 0.7rem 1rem; }
   .card h2 { font-size: 1.4rem; }
   .card p { font-size: 1rem; }
-  .card .badge { width: 3.2rem; height: 3.2rem; font-size: 1.9rem; }
   .play .word-garden { display: grid; grid-template: auto auto 1fr auto / 1fr minmax(0, 23rem); gap: 0.4rem 0.75rem; padding: 0.4rem max(0.75rem, env(safe-area-inset-right)) 0.4rem max(0.75rem, env(safe-area-inset-left)); justify-items: center; }
   .bed { grid-area: 1 / 1 / 5 / 2; width: 100%; height: 100%; }
   .word-garden .tools { flex-direction: row; padding: 0; }
@@ -430,4 +433,4 @@ h3 + .levels small { font-size: 0.72rem; letter-spacing: 0; }
   .pixel-patch .tools { justify-content: flex-start; gap: 0.35rem; }
   .pixel-patch .tools .plain { min-height: 2.6rem; }
 }
-@media (prefers-reduced-motion: reduce) { .pad.lit::after { animation: none; } .apple, .apple.fall, .pad, .mole-body, .pixel-patch .cell { transition: none; } .drop, .three .got { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .pad.lit::after { animation: none; } .apple, .apple.fall, .pad, .hub, .mole-body, .pixel-patch .cell { transition: none; } .drop, .three .got { animation: none; } }

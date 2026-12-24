@@ -1,3 +1,4 @@
+import { hush, speak, warmUp } from './echo-voice';
 import { $, el, goHome, hearts as heartRow, hud, onKeys, play, plural, popup, popupOpen, say, shape, store } from './shared';
 
 /** The four lights. Each has its own shape and note as well as its colour, so nobody has to rely on colour alone. */
@@ -8,23 +9,30 @@ const LIGHTS = [
   { name: 'Green clover', colour: 'green', note: 784, mark: 'M50 50C30 46 28 14 44 14Q50 14 50 20Q50 14 56 14C72 14 70 46 50 50C54 30 86 28 86 44Q86 50 80 50Q86 50 86 56C86 72 54 70 50 50C70 54 72 86 56 86Q50 86 50 80Q50 86 44 86C28 86 30 54 50 50C46 70 14 72 14 56Q14 50 20 50Q14 50 14 44C14 28 46 30 50 50Z' },
 ];
 const MOST_PLAYERS = 6;
-const FIRST = 2; // how many lights the first pattern has
+/** Patterns grow from 2 lights to 5 and stay there. After that, it's all about speed. */
+const lightsIn = (round: number) => Math.min(5, round + 1);
+/** How long each light gets, in milliseconds. It's a little less every round, down to five lights in a second. */
+const beat = (round: number) => Math.max(200, 700 * 0.92 ** (round - 1));
+/** Time to hand the device over, after the voice says "Pass it!" */
+const HANDOVER = 2300;
 const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 
 export default function start(root: HTMLElement) {
   let pattern: number[] = [];
   let at = 0;
-  let turn: 'menu' | 'watch' | 'yours' | 'wait' = 'menu';
+  let turn: 'menu' | 'watch' | 'yours' | 'wait' | 'pass' = 'menu';
+  let round = 1;
   let game = 0; // goes up whenever a game starts or stops, so an old one knows to give up
   // Solo
   let hearts = 3;
-  let best = store.get('echo:best', 0);
+  // Best scores used to count lights. Two lights was the first round, so a best of 6 was round 5.
+  let best = store.get('echo:rounds', Math.max(0, store.get('echo:best', 0) - 1));
   // Pass It: who is still in, and whose go it is
   let players: boolean[] = [];
   let now = 0;
   let opener = 0;
-  let longest = 0;
+  let furthest = 0;
 
   // ---- what's on the screen
   const stage = el('div', 'stage');
@@ -50,7 +58,8 @@ export default function start(root: HTMLElement) {
   const count = el('b');
   const ring = shape('circle', { cx: 50, cy: 50, r: 44, pathLength: 100, class: 'done' });
   hub.setAttribute('aria-hidden', 'true');
-  hub.append(shape('svg', { viewBox: '0 0 100 100' }, shape('circle', { cx: 50, cy: 50, r: 44 }), ring), count, el('small', '', 'lights'));
+  const label = el('small');
+  hub.append(shape('svg', { viewBox: '0 0 100 100' }, shape('circle', { cx: 50, cy: 50, r: 44 }), ring), count, label);
   pads.append(hub);
   area.append(pads);
   tools.append(change);
@@ -62,15 +71,17 @@ export default function start(root: HTMLElement) {
   function show(text: string) {
     sign.textContent = text;
     root.dataset.turn = turn;
-    count.textContent = String(pattern.length);
-    ring.setAttribute('stroke-dasharray', `${turn === 'yours' && pattern.length ? (at / pattern.length) * 100 : 0} 200`);
+    // While the device changes hands, the middle shows who's next, and its ring fills up until the lights start.
+    count.textContent = String(turn === 'pass' ? now + 1 : round);
+    label.textContent = turn === 'pass' ? 'player' : 'round';
+    ring.setAttribute('stroke-dasharray', `${turn === 'pass' ? 100 : turn === 'yours' ? (at / pattern.length) * 100 : 0} 200`);
     queue.hidden = !players.length;
     queue.replaceChildren(...players.map((still, i) => {
       const badge = el('li', !still ? 'out' : i === now ? 'now' : '');
       badge.append(el('span', 'hidden-text', 'Player '), String(i + 1), el('span', 'hidden-text', !still ? ', out' : i === now ? ', playing now' : ''));
       return badge;
     }));
-    if (players.length) hud(`${left()} of ${players.length} still in`, `Longest ${longest}`);
+    if (players.length) hud(`${left()} of ${players.length} still in`);
     else if (turn === 'menu') hud(`Best ${best}`);
     else hud(heartRow(hearts), `Best ${best}`);
   }
@@ -91,20 +102,25 @@ export default function start(root: HTMLElement) {
 
   // ---- lights
   const fading = buttons.map(() => 0);
-  function light(i: number, ms: number, sound = true) {
+  let glowed = 0;
+  /** Light one up. The room glows too, but never more than three times a second: fast flashing can make some people ill. */
+  function light(i: number, ms: number, { sound = true, glow = true } = {}) {
     const pad = buttons[i];
     clearTimeout(fading[i]);
     pad.classList.remove('lit');
     void pad.offsetWidth; // so the same light twice in a row still blinks
     pad.classList.add('lit');
-    root.dataset.lit = LIGHTS[i].colour;
+    if (glow && performance.now() - glowed > 340) {
+      glowed = performance.now();
+      root.dataset.lit = LIGHTS[i].colour;
+    }
     fading[i] = window.setTimeout(() => {
       pad.classList.remove('lit');
       if (root.dataset.lit === LIGHTS[i].colour) delete root.dataset.lit;
     }, ms);
     if (!sound) return;
-    play([LIGHTS[i].note], Math.max(0.28, ms / 1000));
-    play([LIGHTS[i].note * 2], Math.max(0.2, ms / 1600), 'sine');
+    play([LIGHTS[i].note], Math.max(0.2, ms / 1000));
+    play([LIGHTS[i].note * 2], Math.max(0.15, ms / 1600), 'sine');
   }
   /** Wait, and say whether the same game is still going. Time stops for pop-ups and when the page is out of sight. */
   async function pause(ms: number) {
@@ -115,28 +131,34 @@ export default function start(root: HTMLElement) {
   }
 
   // ---- the pattern
+  /** Add a light. The same one never comes three times running, or more than three times in a set. */
   function longer() {
     let next = 0;
     do next = Math.floor(Math.random() * 4);
-    while (next === pattern.at(-1) && next === pattern.at(-2));
+    while ((next === pattern.at(-1) && next === pattern.at(-2)) || pattern.filter((i) => i === next).length > 2);
     pattern.push(next);
   }
-  function fresh(lights: number) {
-    pattern = [];
-    while (pattern.length < lights) longer();
+  /** The set for this round: one light longer than the last while it's growing, then five new ones each time. */
+  function deal(fresh: boolean) {
+    const many = lightsIn(round);
+    if (fresh || pattern.length !== many - 1) pattern = [];
+    while (pattern.length < many) longer();
   }
 
   async function perform() {
     turn = 'watch';
     at = 0;
-    show('Watch the lights');
-    say('Watch the lights');
-    const ms = Math.max(260, 560 - pattern.length * 22);
-    if (!(await pause(800))) return;
+    const faster = round > 1 && beat(round) < beat(round - 1);
+    show(players.length ? `Player ${now + 1}, watch!` : faster ? 'Faster! Watch closely' : 'Watch the lights');
+    say(sign.textContent!);
+    const step = beat(round);
+    const dark = Math.max(70, step * 0.27); // the gap, so two of the same light still look like two
+    root.style.setProperty('--fade', `${Math.min(160, dark)}ms`);
+    if (!(await pause(players.length ? 200 : 800))) return;
     for (const i of pattern) {
       say(LIGHTS[i].name);
-      light(i, ms);
-      if (!(await pause(ms * 1.35))) return;
+      light(i, step - dark, { glow: step > 340 });
+      if (!(await pause(step))) return;
     }
     turn = 'yours';
     show(players.length ? `Player ${now + 1}, your turn!` : 'Your turn!');
@@ -156,20 +178,17 @@ export default function start(root: HTMLElement) {
     turn = 'wait';
     show('You got it!');
     say('You got it!');
-    if (players.length) longest = Math.max(longest, pattern.length);
-    else if (pattern.length > best) store.set('echo:best', (best = pattern.length));
+    if (players.length) furthest = Math.max(furthest, round);
+    else if (round > best) store.set('echo:rounds', (best = round));
     if (!(await pause(420))) return;
     play([523, 659, 784, 1047], 0.11);
-    if (!calm.matches) for (const i of [0, 1, 3, 2]) {
-      light(i, 110, false);
-      if (!(await pause(90))) return;
-    }
-    if (!(await pause(500))) return;
-    longer();
+    for (const i of buttons.keys()) light(i, 380, { sound: false, glow: false });
+    if (!(await pause(650))) return;
+    round++;
+    deal(false);
     if (!players.length) return perform();
-    const who = now + 1;
     next();
-    handOver(`Player ${who} got it!`);
+    void handOver();
   }
 
   /** Buzz, and blink the light it should have been. */
@@ -181,7 +200,7 @@ export default function start(root: HTMLElement) {
     const right = pattern[at];
     if (!(await pause(450))) return false;
     for (let k = 0; k < 3; k++) {
-      light(right, 260, k === 0);
+      light(right, 260, { sound: k === 0 });
       if (!(await pause(420))) return false;
     }
     return pause(350);
@@ -195,7 +214,8 @@ export default function start(root: HTMLElement) {
     players = [];
     hearts = 3;
     before = best;
-    fresh(FIRST);
+    round = 1;
+    deal(true);
     uncover();
     void perform();
   }
@@ -206,9 +226,9 @@ export default function start(root: HTMLElement) {
       return;
     }
     if (!(await miss(answer()))) return;
-    const got = pattern.length - 1;
-    popup(got > before && got > 1 ? 'Your best yet!' : 'Good game!', [
-      got > 1 ? `You copied ${plural(got, 'light')} in a row. Your best is ${best}.` : 'Watch which lights come on, then tap them in the same order.',
+    const got = round - 1;
+    popup(got > before ? 'Your best yet!' : 'Good game!', [
+      got ? `You finished ${plural(got, 'round')}. Your best is ${best}.` : 'Watch which lights come on, then tap them in the same order.',
     ], [{ label: 'Play again', run: solo }, { label: 'Change game', run: menu }, goHome]);
   }
 
@@ -222,50 +242,43 @@ export default function start(root: HTMLElement) {
     store.set('echo:players', many);
     players = Array(many).fill(true);
     now = opener = first % many;
-    longest = 0;
-    fresh(FIRST);
-    handOver('');
+    furthest = 0;
+    round = 1;
+    deal(true);
+    uncover();
+    void handOver(true);
   }
-  function handOver(news: string) {
-    turn = 'wait';
+  /** The voice says to pass it, there's a moment to swap hands, and the lights start by themselves. */
+  async function handOver(first = false) {
+    turn = 'pass';
     at = 0;
-    show('Pass it!');
-    const ready = el('button', 'big', 'I’m ready');
-    ready.addEventListener('click', () => {
-      uncover();
-      void perform();
-    });
-    const title = news ? `Pass it to Player ${now + 1}!` : `Player ${now + 1} goes first`;
-    const badge = el('div', 'badge', String(now + 1));
-    badge.setAttribute('aria-hidden', 'true');
-    // Hands swap over here, so a last quick tap mustn't press the button.
-    ready.disabled = true;
-    card(title, [badge, ...(news ? [news] : []), `Next up: ${plural(pattern.length, 'light')}`], [ready], false);
-    say(`${news} ${title}`);
-    if (news) play([784, 523, 784, 1047], 0.14);
-    const mine = game;
-    setTimeout(() => {
-      if (mine !== game) return;
-      ready.disabled = false;
-      ready.focus();
-    }, 600);
+    show(first ? `Player ${now + 1} goes first` : `Pass it to Player ${now + 1}!`);
+    say(sign.textContent!);
+    // The first line comes straight after a tap, which is when phones allow a voice to start.
+    speak(first ? `Player ${now + 1} goes first` : 'Pass it!', !first);
+    if (await pause(HANDOVER)) void perform();
   }
   async function outOfIt() {
     players[now] = false;
     if (!(await miss(answer()))) return;
-    const who = now + 1;
-    next();
     if (left() > 1) {
-      // Everyone has seen this pattern, so the rest get a new one, half as long.
-      fresh(Math.max(FIRST, Math.floor(pattern.length / 2)));
-      return handOver(`Player ${who} is out. Here’s a new pattern.`);
+      turn = 'wait';
+      show(`Player ${now + 1} is out`);
+      say(sign.textContent!);
+      if (!(await pause(1100))) return;
+      next();
+      // Ease off a bit, so the next player isn't thrown in at full speed.
+      round = Math.max(1, Math.floor(round / 2));
+      deal(true);
+      return void handOver();
     }
+    next();
     play([523, 659, 784, 1047, 1319], 0.16);
     show(`Player ${now + 1} wins!`);
     const badge = el('div', 'badge win', String(now + 1));
     badge.setAttribute('aria-hidden', 'true');
     const many = players.length;
-    popup(`Player ${now + 1} wins!`, [badge, longest ? `The longest pattern was ${plural(longest, 'light')}.` : 'What a quick one!'], [
+    popup(`Player ${now + 1} wins!`, [badge, furthest ? `You all got as far as round ${furthest}.` : 'What a quick one!'], [
       { label: 'Play again', run: () => passIt(many, opener + 1) }, // someone else goes first
       { label: 'Change game', run: menu },
       goHome,
@@ -284,6 +297,7 @@ export default function start(root: HTMLElement) {
   };
   function menu() {
     const first = !game++;
+    hush();
     turn = 'menu';
     players = [];
     pattern = [];
@@ -295,6 +309,7 @@ export default function start(root: HTMLElement) {
     void twinkle();
   }
   function askPlayers() {
+    warmUp();
     const row = el('div', 'many');
     const last = store.get('echo:players', 0);
     for (let n = 2; n <= MOST_PLAYERS; n++) {
@@ -305,11 +320,11 @@ export default function start(root: HTMLElement) {
     }
     const back = el('button', 'plain', 'Back');
     back.addEventListener('click', menu);
-    card('How many players?', ['Copy the pattern, then pass it on. Miss a light and you’re out. The last one in wins!'], [row, back]);
+    card('How many players?', ['Copy the lights, then pass it on. Every go is faster! Miss one and you’re out. The last one in wins.'], [row, back]);
   }
   /** The lights play by themselves behind the menu. */
   async function twinkle() {
-    while (!calm.matches && (await pause(900))) light(Math.floor(Math.random() * 4), 520, false);
+    while (!calm.matches && (await pause(900))) light(Math.floor(Math.random() * 4), 520, { sound: false });
   }
 
   onKeys((key) => {
@@ -328,6 +343,6 @@ export default function start(root: HTMLElement) {
     const n = Number(e.key);
     if (n >= 1 && n <= 4 && !e.repeat && curtain.hidden) tap(n - 1);
   });
-  $('#howto').textContent = 'Watch the pattern, then tap the lights in the same order. The number keys 1 to 4 work too.';
+  $('#howto').textContent = 'Watch the lights, then tap them in the same order. Every round is faster! Keys 1 to 4 work too.';
   menu();
 }
