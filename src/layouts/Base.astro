@@ -1,0 +1,59 @@
+---
+import site from '../../content/site.json';
+import { getRepoSlug } from '../lib/repo';
+import '../styles/site.css';
+
+interface Props {
+  title: string;
+  description: string;
+}
+const { title, description } = Astro.props;
+
+const repo = getRepoSlug();
+const prompt =
+  'Build my website. Follow the build-site skill in this repo. My site is for: ';
+// encodeURIComponent, not URLSearchParams: spaces as %20 rather than +.
+const claudeUrl =
+  `https://claude.ai/code?prompt=${encodeURIComponent(prompt)}` + (repo ? `&repositories=${repo}` : '');
+---
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title === site.name ? title : `${title} | ${site.name}`}</title>
+    <meta name="description" content={description} />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:type" content="website" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to content</a>
+    <header>
+      <a class="brand" href="/">{site.name}</a>
+      <nav aria-label="Main">
+        <ul>
+          {site.nav.map((item) => <li><a href={item.href}>{item.label}</a></li>)}
+        </ul>
+      </nav>
+    </header>
+    <main id="main">
+      <slot />
+      {site.setup && (
+        <section class="setup" aria-labelledby="setup-heading">
+          <h2 id="setup-heading">Next: build your site with Claude</h2>
+          <ol>
+            <li>Let Claude change this site. Open <a href="https://github.com/apps/claude/installations/new">Claude's page on GitHub</a>, choose “Only select repositories”, and pick {repo ? <code>{repo}</code> : <>this site's repository</>}. This is Anthropic's own app. Skip this if you have done it before for all your repositories.</li>
+            <li>Click the button below. Claude opens with a message already written{repo ? <> and your site selected</> : <>. Choose this site's repository from the list</>}.</li>
+            <li>Finish the sentence with what your site is for, then press Enter.</li>
+            <li>Answer Claude's questions. It builds your pages and shows you a preview.</li>
+          </ol>
+          <p><a class="button" href={claudeUrl}>Build it with Claude</a></p>
+          <p class="small">Using another AI tool? Open this site's repository in it and say: “{prompt}…”</p>
+        </section>
+      )}
+    </main>
+    <footer><p>Built with <a href="https://carapace-cms.com">Carapace</a></p></footer>
+  </body>
+</html>
