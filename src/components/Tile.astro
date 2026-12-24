@@ -86,19 +86,22 @@ const { slug } = Astro.props;
       <g fill="#fff3b8"><circle cx="230" cy="62" r="6" /><circle cx="300" cy="58" r="6" /><circle cx="30" cy="64" r="6" /></g>
     </g>
   )}
-  {slug === 'echo-birds' && (
+  {slug === 'echo-lights' && (
     <g>
-      <rect width="400" height="300" fill="#ffd9b8" /><circle cx="332" cy="66" r="42" fill="#fff3d6" />
-      <path d="M0 236Q200 218 400 240V262Q200 242 0 260Z" fill="#8a5a34" /><path d="M352 238Q372 196 400 192" stroke="#8a5a34" stroke-width="12" fill="none" /><g fill="#56b368"><ellipse cx="366" cy="194" rx="26" ry="12" transform="rotate(-35 366 194)" /><ellipse cx="28" cy="276" rx="28" ry="12" transform="rotate(25 28 276)" /></g>
-      {[[20, '#4a90d9', '#2f6fb5', '#d8ecff', 0], [140, '#e8574e', '#bf3a35', '#ffe1dc', 1], [260, '#ffc83d', '#e0a21a', '#fff4cf', 0]].map(([x, body, wing, belly, open]) => (
-        <g transform={`translate(${x} ${open ? 98 : 116}) scale(${open ? 1.4 : 1.2})`}>
-          <path d="M40 26Q46 2 58 22" fill={String(wing)} stroke={String(wing)} stroke-width="6" stroke-linejoin="round" /><path d="M18 74L0 92L28 88Z" fill={String(wing)} />
-          <ellipse cx="50" cy="56" rx="36" ry="37" fill={String(body)} /><ellipse cx="56" cy="72" rx="22" ry="19" fill={String(belly)} /><ellipse cx="28" cy="64" rx="12" ry="20" fill={String(wing)} transform="rotate(18 28 64)" />
-          <g fill="#fff"><circle cx="50" cy="42" r="9" /><circle cx="72" cy="42" r="8" /></g><g fill="#1c1a28"><circle cx="52" cy="42" r="4.5" /><circle cx="73" cy="42" r="4" /></g>
-          {open ? <g><path d="M56 52L82 42L75 56Z" fill="#ff9d3f" /><path d="M56 54L75 57L70 70Z" fill="#c9571a" /></g> : <path d="M56 52H78L67 63Z" fill="#ff9d3f" />}
+      <rect width="400" height="300" fill="#2b1d66" /><circle cx="200" cy="156" r="190" fill="#e0a400" fill-opacity=".14" /><circle cx="262" cy="94" r="150" fill="#ffcf24" fill-opacity=".2" /><circle cx="262" cy="94" r="112" fill="#ffcf24" fill-opacity=".28" />
+      {[
+        [76, 24, '#2c62b8', '#122c5c', '#7cc4ff', 'M60 14A37 37 0 1 0 87 64A30 30 0 0 1 60 14Z'],
+        [76, 158, '#b5364c', '#561020', '#ff8b9b', 'M50 86C10 58 8 40 12 29C18 12 42 12 50 32C58 12 82 12 88 29C92 40 90 58 50 86Z'],
+        [210, 158, '#26874f', '#0a3d20', '#6fe89d', 'M50 50C30 46 28 14 44 14Q50 14 50 20Q50 14 56 14C72 14 70 46 50 50C54 30 86 28 86 44Q86 50 80 50Q86 50 86 56C86 72 54 70 50 50C70 54 72 86 56 86Q50 86 50 80Q50 86 44 86C28 86 30 54 50 50C46 70 14 72 14 56Q14 50 20 50Q14 50 14 44C14 28 46 30 50 50Z'],
+        [210, 24, '#ffd84a', '#8a6206', '#fff', 'M50 10L62 36L90 39L69 58L75 86L50 72L25 86L31 58L10 39L38 36Z'],
+      ].map(([x, y, fill, edge, mark, d]) => (
+        <g transform={`translate(${x} ${y})`}>
+          <rect y="9" width="124" height="118" rx="33" fill={String(edge)} /><rect width="124" height="118" rx="33" fill={String(fill)} />
+          <path transform="translate(31 28) scale(.62)" d={String(d)} fill={String(mark)} stroke={String(edge)} stroke-width="7" stroke-linejoin="round" paint-order="stroke" />
         </g>
       ))}
-      <g fill="#12302b" stroke="#12302b"><path d="M262 92V52L288 44V82" fill="none" stroke-width="7" /><ellipse cx="253" cy="93" rx="11" ry="8" /><ellipse cx="279" cy="83" rx="11" ry="8" /><path d="M222 60V28" stroke-width="6" /><ellipse cx="214" cy="61" rx="9" ry="7" /></g>
+      <g fill="none" stroke="#fff6c4"><rect x="199" y="13" width="146" height="140" rx="42" stroke-width="6" stroke-opacity=".8" /><rect x="186" y="0" width="172" height="166" rx="52" stroke-width="4" stroke-opacity=".4" /></g>
+      <circle cx="205" cy="150" r="37" fill="#2b1d66" /><circle cx="205" cy="150" r="27" fill="none" stroke="#5a45ad" stroke-width="7" /><path d="M205 123A27 27 0 0 1 218 174" fill="none" stroke="#ffc83d" stroke-width="7" stroke-linecap="round" />
     </g>
   )}
   {slug === 'word-garden' && (
