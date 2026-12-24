@@ -1,0 +1,31 @@
+---
+import Head from '../components/Head.astro';
+import '../styles/site.css';
+import '../styles/play.css';
+interface Props { slug: string; name: string; description: string }
+const { slug, name, description } = Astro.props;
+---
+<!doctype html>
+<html lang="en">
+  <head><Head title={name} description={description} /></head>
+  <body class="play">
+    <header class="playbar">
+      <a class="home" href="/">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12 12 4l9 8M6 10v10h12V10" /></svg>
+        <span>All games</span>
+      </a>
+      <h1>{name}</h1>
+      <div id="hud"></div>
+      <button id="sound" type="button" aria-pressed="true" aria-label="Sound is on">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9Z" /><path class="waves" d="M16 9q2 3 0 6M19 6.500q4 5.500 0 11" /><path class="mute" d="m16 9 6 6m0-6-6 6" /></svg>
+      </button>
+    </header>
+    <main id="game" class={slug} data-game={slug}>
+      <noscript><p>This game needs JavaScript, which is switched off in this browser.</p></noscript>
+    </main>
+    <p id="howto"></p>
+    <p id="live" class="hidden-text" aria-live="polite"></p>
+    <dialog id="popup" aria-labelledby="popup-title"></dialog>
+    <script>import '../games/main';</script>
+  </body>
+</html>

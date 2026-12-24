@@ -1,6 +1,7 @@
 ---
 import site from '../../content/site.json';
 import { getRepoSlug } from '../lib/repo';
+import Head from '../components/Head.astro';
 import '../styles/site.css';
 
 interface Props {
@@ -19,19 +20,12 @@ const claudeUrl =
 <!doctype html>
 <html lang="en">
   <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>{title === site.name ? title : `${title} | ${site.name}`}</title>
-    <meta name="description" content={description} />
-    <meta property="og:title" content={title} />
-    <meta property="og:description" content={description} />
-    <meta property="og:type" content="website" />
-    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <Head title={title} description={description} />
   </head>
   <body>
     <a class="skip" href="#main">Skip to content</a>
     <header>
-      <a class="brand" href="/">{site.name}</a>
+      <a class="brand" href="/"><img src="/favicon.svg" alt="" width="44" height="44" />{site.name}</a>
       <nav aria-label="Main">
         <ul>
           {site.nav.map((item) => <li><a href={item.href}>{item.label}</a></li>)}
@@ -54,6 +48,6 @@ const claudeUrl =
         </section>
       )}
     </main>
-    <footer><p>Built with <a href="https://carapace-cms.com">Carapace</a></p></footer>
+    <footer><p>No ads. No accounts. No tracking.</p></footer>
   </body>
 </html>

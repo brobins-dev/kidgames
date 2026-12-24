@@ -1,0 +1,58 @@
+---
+// The picture on each home page tile. All drawn for this site.
+interface Props { slug: string }
+const { slug } = Astro.props;
+---
+<svg viewBox="0 0 400 300" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+  {slug === 'puddle-hopper' && (
+    <g>
+      <rect width="400" height="300" fill="#2c9fb0" />
+      <path d="M0 0H400V46Q300 66 200 48T0 58Z" fill="#7cc65a" />
+      <g fill="none" stroke="#fff" stroke-opacity=".3" stroke-width="5" stroke-linecap="round"><path d="M34 112q16-9 32 0M330 122q16-9 32 0M20 262q16-9 32 0M190 96q16-9 32 0M345 214q16-9 32 0" /></g>
+      <g fill="#083042" fill-opacity=".25"><ellipse cx="92" cy="180" rx="66" ry="36" /><ellipse cx="292" cy="150" rx="56" ry="30" /><ellipse cx="222" cy="264" rx="112" ry="46" /></g>
+      <g fill="#5cb85a"><path d="M92 168L108 135A66 36 0 1 1 80 133Z" /><path d="M292 140L304 111A56 30 0 1 1 282 111Z" /><path d="M222 250L252 206A112 46 0 1 1 200 205Z" /></g>
+      <g fill="#ffd3e2"><ellipse cx="54" cy="160" rx="13" ry="8" /><ellipse cx="74" cy="160" rx="13" ry="8" /><ellipse cx="64" cy="149" rx="8" ry="12" /><ellipse cx="64" cy="168" rx="8" ry="10" /></g><circle cx="64" cy="160" r="6" fill="#ffc83d" />
+      <ellipse cx="214" cy="252" rx="66" ry="18" fill="#083028" fill-opacity=".3" />
+      <g fill="#e8842c"><ellipse cx="156" cy="226" rx="21" ry="34" transform="rotate(28 156 226)" /><ellipse cx="272" cy="226" rx="21" ry="34" transform="rotate(-28 272 226)" /></g>
+      <g fill="#ff9d3f"><ellipse cx="214" cy="200" rx="62" ry="54" /><circle cx="182" cy="154" r="26" /><circle cx="246" cy="154" r="26" /></g>
+      <ellipse cx="214" cy="222" rx="42" ry="27" fill="#ffe0ae" />
+      <g fill="#fff"><circle cx="182" cy="152" r="18" /><circle cx="246" cy="152" r="18" /></g>
+      <g fill="#23202e"><circle cx="187" cy="147" r="10" /><circle cx="251" cy="147" r="10" /></g>
+      <g fill="#ff7a59"><ellipse cx="170" cy="196" rx="11" ry="7" /><ellipse cx="258" cy="196" rx="11" ry="7" /></g>
+      <path d="M194 190q20 19 40 0" fill="none" stroke="#7a3d10" stroke-width="6" stroke-linecap="round" />
+      <g><ellipse cx="318" cy="70" rx="14" ry="8" fill="#fff" transform="rotate(30 318 70)" /><ellipse cx="340" cy="70" rx="14" ry="8" fill="#fff" transform="rotate(-30 340 70)" /><ellipse cx="329" cy="82" rx="9" ry="13" fill="#3a2f4a" /></g>
+    </g>
+  )}
+  {slug === 'lantern-path' && (
+    <g>
+      <rect width="400" height="300" fill="#2b2a5a" />
+      <path d="M0 236Q90 196 190 232T400 214V300H0Z" fill="#1f1e45" />
+      <g fill="#fff" fill-opacity=".7"><circle cx="40" cy="40" r="3" /><circle cx="150" cy="28" r="2.5" /><circle cx="236" cy="60" r="3" /><circle cx="368" cy="34" r="2.5" /><circle cx="330" cy="92" r="2" /><circle cx="90" cy="86" r="2" /></g>
+      <g fill="none" stroke="#ffd257" stroke-linejoin="round"><path d="M62 226V120H270V176" stroke-opacity=".3" stroke-width="30" /><path d="M62 226V120H270V176" stroke="#fff0a8" stroke-width="10" /></g>
+      <g stroke-linecap="round"><path d="M34 148L90 92M242 92L298 148" stroke="#5a6fd0" stroke-width="24" /><path d="M34 148L90 92M242 92L298 148" stroke="#d6e6ff" stroke-width="11" /></g>
+      <path d="M38 222H86L98 262H26Z" fill="#ff7a59" /><rect x="34" y="250" width="56" height="34" rx="12" fill="#d9573a" />
+      <circle cx="270" cy="212" r="78" fill="#ffd257" fill-opacity=".28" />
+      <path d="M248 164q22-34 44 0" fill="none" stroke="#ff9d3f" stroke-width="8" />
+      <path d="M232 182H308L320 256H220Z" fill="#fff0a8" /><path d="M270 194q28 30 0 52q-28-22 0-52Z" fill="#ff9d3f" />
+      <path d="M230 162H310L318 184H222ZM216 254H324V274H216Z" fill="#d9573a" />
+    </g>
+  )}
+  {slug === 'number-orchard' && (
+    <g>
+      <rect width="400" height="300" fill="#ffd257" />
+      <circle cx="350" cy="50" r="32" fill="#fff0a8" />
+      <path d="M0 246Q120 214 220 240T400 232V300H0Z" fill="#7cc65a" />
+      <path d="M178 160H222L232 262H168Z" fill="#8a5a34" />
+      <path d="M92 188Q36 176 50 124Q42 76 96 70Q116 22 172 34Q214 4 252 38Q312 32 318 82Q366 104 340 150Q330 194 276 186Q200 212 92 188Z" fill="#3f9a4d" />
+      {[[116, 124, '4'], [204, 84, '7'], [288, 132, '3']].map(([x, y, n]) => (
+        <g>
+          <circle cx={Number(x) - 13} cy={y} r="29" fill="#e8413c" /><circle cx={Number(x) + 13} cy={y} r="29" fill="#e8413c" />
+          <path d={`M${x} ${Number(y) - 24}q2-14 10-18`} stroke="#5b371c" stroke-width="6" fill="none" stroke-linecap="round" />
+          <text x={x} y={Number(y) + 16} text-anchor="middle" fill="#fff" class="num">{n}</text>
+        </g>
+      ))}
+      <path d="M254 226H354L340 284H268Z" fill="#c98a45" /><path d="M248 218H360V234H248Z" fill="#a86c30" />
+      <g fill="#e8413c"><path d="M262 218a19 19 0 0 1 38 0ZM302 218a19 19 0 0 1 38 0Z" /></g>
+    </g>
+  )}
+</svg>
