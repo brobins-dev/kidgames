@@ -31,11 +31,11 @@ for (const song of songs) {
   const high = Math.max(...tune.map((n) => n.midi));
   if (low < 52 || high > 86) fail(`${song.name} goes from ${low} to ${high}`);
   const counts = LEVELS.map((level) => {
-    const { tiles } = chart(song, level);
+    const { tiles, length } = chart(song, level);
     let gap = 9;
     let run = 1;
     let longest = 1;
-    const share = [0, 0, 0];
+    const share: number[] = Array(level.lanes).fill(0);
     tiles.forEach((t, i) => {
       share[t.lane]++;
       const before = tiles[i - 1];
@@ -62,7 +62,7 @@ for (const song of songs) {
     if (holds.length < tiles.length * 0.2) fail(`${song.name} ${level.name} has only ${holds.length} long bars of ${tiles.length}`);
     if (gap < level.gap - 0.01) fail(`${song.name} ${level.name} has bars ${gap.toFixed(3)}s apart`);
     if (longest > 5) fail(`${song.name} ${level.name} has ${longest} in a row in one lane`);
-    if (Math.min(...share) < tiles.length * 0.15) fail(`${song.name} ${level.name} hardly uses one lane: ${share}`);
+    if (Math.min(...share) < (tiles.length / level.lanes) * 0.45) fail(`${song.name} ${level.name} hardly uses one lane: ${share}`);
     return `${level.name} ${tiles.length} (${(tiles.length / length).toFixed(1)}/s, ${holds.length} long, ${pairs} pairs, ${slides.length} slides, lanes ${share})`;
   });
   console.log(`${song.name}: ${Math.round(length)}s, notes ${low}-${high}, ${fits}/${strong} strong notes in the chord. ${counts.join(' | ')}`);
