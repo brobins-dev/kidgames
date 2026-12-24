@@ -1,4 +1,4 @@
-import { Chess, fromOf, isCastle, promoOf, squareName, toOf, type Side } from './chess-core';
+import { Chess, fromOf, isCastle, promoOf, squareName, takenAt, toOf, type Side } from './chess-core';
 import { rivals } from './chess-brain';
 import { $, el, goHome, hud, onKeys, play, popup, popupOpen, puzzleFrame, say, shape, store } from './shared';
 
@@ -17,7 +17,7 @@ const ART: string[][] = [[],
 const EXTRA: string[] = ['', 'M36 52H64', 'M34 45Q50 40 58 28M36 36h.1', 'M50 26V40M43 33H57', 'M34 44H66M34 68H66', 'M31 62Q50 56 69 62', 'M32 64Q50 58 68 64M50 32V50'];
 
 const drawPiece = (piece: number) =>
-  shape('svg', { viewBox: '0 0 100 100', class: `piece ${piece > 0 ? 'white' : 'black'}`, 'aria-hidden': 'true' }, ...ART[Math.abs(piece)].map((d) => shape('path', { d })), shape('path', { d: EXTRA[Math.abs(piece)], class: 'detail' }));
+  shape('svg', { viewBox: '0 0 100 100', 'data-piece': piece, class: `piece ${piece > 0 ? 'white' : 'black'}`, 'aria-hidden': 'true' }, ...ART[Math.abs(piece)].map((d) => shape('path', { d })), shape('path', { d: EXTRA[Math.abs(piece)], class: 'detail' }));
 
 interface Saved { moves: number[]; me: Side; level: number }
 
@@ -65,9 +65,9 @@ export default function start(root: HTMLElement) {
         draw();
         note(`Try moving the ${NAMES[Math.abs(game.board[hinted[0]])]} from ${squareName(hinted[0])} to ${squareName(hinted[1])}.`);
       } else if (why === 'move') {
-        const pause = Math.max(0, 550 - (performance.now() - askedAt));
+        const pause = Math.max(0, 450 - (performance.now() - askedAt));
         const id = job;
-        setTimeout(() => id === job && makeMove(e.data.move), pause);
+        setTimeout(() => id === job && glide(e.data.move, () => id === job && makeMove(e.data.move)), pause);
       }
     };
     worker.onerror = () => {
@@ -84,6 +84,7 @@ export default function start(root: HTMLElement) {
   /** Forget whatever the computer was thinking about. */
   function interrupt() {
     job++;
+    settle();
     if (asking) {
       worker.terminate();
       hire();
@@ -129,21 +130,118 @@ export default function start(root: HTMLElement) {
     if (end) return finish(end);
     const check = game.inCheck();
     if (game.side === me) {
-      const theirMove = written.length ? `${rivals[level].name} played ${written.at(-1)}. ` : '';
-      note(check ? `${theirMove}Check! Your king is under attack.` : `${theirMove}Your turn. Tap a piece to see where it can go.`);
+      note(`${theirMove()}${check ? 'Check! Your king is under attack.' : `Your turn.${written.length < 4 ? ' Tap a piece to see where it can go.' : ''}`}`);
     } else {
       note(`${check ? 'Check! ' : ''}${rivals[level].name} is thinking…`);
       ask('move');
     }
   }
 
+  /** The computer's last move, in words. */
+  function theirMove() {
+    const before = game.past.at(-1);
+    if (!before) return '';
+    const { move, taken } = before;
+    const { name } = rivals[level];
+    if (isCastle(move)) return `${name} castled: the king and a rook moved together. `;
+    const promo = promoOf(move);
+    const piece = NAMES[promo ? 1 : Math.abs(game.board[toOf(move)])];
+    const did = taken ? `took your ${NAMES[Math.abs(taken)]} on ${squareName(takenAt(move, -me as Side))}` : `moved from ${squareName(fromOf(move))} to ${squareName(toOf(move))}`;
+    return `${name}’s ${piece} ${did}${promo ? ` and became a ${NAMES[promo]}` : ''}. `;
+  }
+
+  // ---- showing the computer's move
+  const trail = shape('svg', { viewBox: '0 0 8 8', class: 'trail', 'aria-hidden': 'true' });
+  let moving: Animation[] = [];
+  const still = matchMedia('(prefers-reduced-motion: reduce)');
+  /** Column and row of a square as the player sees the board. */
+  const spot = (s: number) => {
+    const k = (s >> 4) * 8 + (s & 7);
+    const seen = me === 1 ? k : 63 - k;
+    return [seen % 8, seen >> 3];
+  };
+  /** An arrow along the move, with a burst where a piece was taken. */
+  function mark(move: number, burst: number) {
+    const [x, y] = spot(fromOf(move));
+    const [toX, toY] = spot(toOf(move));
+    const long = Math.hypot(toX - x, toY - y) - 0.4;
+    const neck = long - 0.3;
+    const turn = (Math.atan2(toY - y, toX - x) * 180) / Math.PI;
+    trail.replaceChildren(shape('g', { transform: `translate(${x + 0.5} ${y + 0.5}) rotate(${turn})` },
+      shape('path', { d: `M.13 -.08H${neck}V-.23L${long} 0L${neck} .23V.08H.13A.16 .16 0 1 1 .13 -.08Z` })));
+    if (burst < 0) return;
+    const [atX, atY] = spot(burst);
+    const points = Array.from({ length: 24 }, (_, i) => {
+      const far = i % 2 ? 0.37 : 0.5;
+      return `${(atX + 0.5 + Math.sin(i * Math.PI / 12) * far).toFixed(3)} ${(atY + 0.5 - Math.cos(i * Math.PI / 12) * far).toFixed(3)}`;
+    });
+    trail.append(shape('path', { d: `M${points.join('L')}Z`, class: 'burst' }));
+  }
+  /** Stop anything on the move and put it back where the board says. */
+  function settle() {
+    moving.forEach((a) => a.cancel());
+    moving = [];
+    board.querySelectorAll('.lifted').forEach((art) => art.classList.remove('lifted'));
+  }
+  function slide(from: number, to: number, time: number) {
+    const art = cellOf(from).querySelector<SVGElement>('.piece');
+    if (!art) return;
+    const [x, y] = spot(from);
+    const [toX, toY] = spot(to);
+    const there = `translate(${(toX - x) * 100}%, ${(toY - y) * 100}%)`;
+    art.classList.add('lifted');
+    moving.push(art.animate([
+      { transform: 'none', easing: 'ease-out' },
+      { transform: 'scale(1.25)', offset: 0.25, easing: 'ease-in-out' },
+      { transform: `${there} scale(1.25)`, offset: 0.88, easing: 'ease-in' },
+      { transform: there },
+    ], { duration: time, fill: 'forwards' }));
+  }
+  /** Slide the computer's piece across the board, then carry on. */
+  function glide(move: number, done: () => void) {
+    if (still.matches) return done();
+    const from = fromOf(move);
+    const to = toOf(move);
+    const [x, y] = spot(from);
+    const [toX, toY] = spot(to);
+    const time = 760 + Math.min(6, Math.hypot(toX - x, toY - y)) * 70;
+    board.querySelectorAll('.last').forEach((cell) => cell.classList.remove('last'));
+    cellOf(from).classList.add('last');
+    mark(move, -1);
+    slide(from, to, time);
+    if (isCastle(move)) slide(to > from ? to + 1 : to - 2, to > from ? to - 1 : to + 1, time);
+    const taken = cellOf(takenAt(move, game.side)).querySelector('.piece');
+    // With no row of taken pieces to fly to (a sideways phone), it tips over instead.
+    if (taken && !theirs.offsetWidth) moving.push(taken.animate([{}, { transform: 'none', opacity: 1, offset: 0.6 }, { transform: 'rotate(80deg) scale(.6)', opacity: 0 }], { duration: time, fill: 'forwards' }));
+    setTimeout(done, time);
+  }
+  /** Send a piece the computer took from its square to the row of taken pieces. */
+  function carryOff(piece: number, from: number) {
+    const slot = [...theirs.querySelectorAll<SVGElement>('.piece')].find((art) => art.dataset.piece === String(piece));
+    if (!slot || still.matches) return;
+    const here = slot.getBoundingClientRect();
+    const there = cellOf(from).getBoundingClientRect();
+    if (!here.width) return; // no room for the row on a sideways phone
+    const start = `translate(${there.x + there.width / 2 - here.x - here.width / 2}px, ${there.y + there.height / 2 - here.y - here.height / 2}px)`;
+    const big = there.width / here.width;
+    slot.classList.add('lifted');
+    slot.animate([
+      { transform: `${start} scale(${big})` },
+      { transform: `${start} scale(${big * 1.3}) rotate(-14deg)`, offset: 0.25, easing: 'ease-in-out' },
+      { transform: 'none' },
+    ], { duration: 850 }).onfinish = () => slot.classList.remove('lifted');
+  }
+
   function makeMove(move: number) {
     const takes = game.board[toOf(move)] !== 0;
+    settle();
     written.push(game.write(move));
     game.play(move);
     last = move;
     play(game.inCheck() ? [520, 660] : takes ? [300, 220] : isCastle(move) ? [330, 330, 440] : [360], 0.08);
     next();
+    const { taken } = game.past.at(-1)!;
+    if (taken && game.side === me) carryOff(taken, takenAt(move, -me as Side));
   }
 
   function finish(end: string) {
@@ -219,21 +317,22 @@ export default function start(root: HTMLElement) {
   };
   const cellOf = (s: number) => $(`[data-square="${s}"]`, board);
 
+  let cells: HTMLElement[] = [];
   function layBoard() {
-    board.replaceChildren(...Array.from({ length: 64 }, (_, i) => {
+    cells = Array.from({ length: 64 }, (_, i) => {
       const cell = el('button', 'square');
       const name = squareName(squareAt(i));
       // Numbers up the side and letters along the bottom, as on a real board
       if (i % 8 === 0) cell.append(el('span', 'rank', name[1]));
       if (i >= 56) cell.append(el('span', 'file', name[0]));
       return cell;
-    }));
+    });
+    board.replaceChildren(...cells, trail);
   }
   function draw() {
     const targets = new Set(legal.filter((m) => fromOf(m) === picked).map(toOf));
     const checked = game.inCheck() ? game.king[game.side] : -1;
-    [...board.children].forEach((node, i) => {
-      const cell = node as HTMLElement;
+    cells.forEach((cell, i) => {
       const s = squareAt(i);
       const piece = game.board[s];
       cell.dataset.square = String(s);
@@ -248,12 +347,14 @@ export default function start(root: HTMLElement) {
       if (now?.dataset.piece !== (piece ? String(piece) : undefined)) {
         now?.remove();
         if (piece) {
-          const art = drawPiece(piece) as SVGElement;
-          art.dataset.piece = String(piece);
-          cell.append(art);
+          cell.append(drawPiece(piece));
         }
       }
     });
+    // The computer's move stays marked until the player has moved.
+    const before = game.past.at(-1);
+    if (before && game.side === me) mark(before.move, before.taken ? takenAt(before.move, -me as Side) : -1);
+    else trail.replaceChildren();
     showTaken();
     record.textContent = written.map((w, i) => (i % 2 ? w : `${i / 2 + 1}. ${w}`)).join(' ') || 'Your moves will be written here';
     record.scrollLeft = record.scrollWidth;
@@ -271,7 +372,11 @@ export default function start(root: HTMLElement) {
     const value = (side: Side) => [...game.board].reduce((sum, p) => sum + (p * side > 0 ? WORTH[p * side] : 0), 0);
     const ahead = value(me) - value(-me as Side);
     for (const [box, side, lead] of [[mine, -me as Side, ahead], [theirs, me, -ahead]] as const) {
-      box.replaceChildren(...missing(side).map(drawPiece), el('span', '', lead > 0 ? `+${lead}` : ''));
+      const gone = missing(side);
+      const key = `${gone} ${lead}`;
+      if (box.dataset.key === key) continue;
+      box.dataset.key = key;
+      box.replaceChildren(...gone.map(drawPiece), el('span', '', lead > 0 ? `+${lead}` : ''));
     }
   }
 
@@ -352,7 +457,6 @@ export default function start(root: HTMLElement) {
     if (cell && e.detail === 0) press(Number(cell.dataset.square)); // Space or Enter
   });
   onKeys((key) => {
-    const cells = [...board.children] as HTMLElement[];
     const now = cells.indexOf(document.activeElement as HTMLElement);
     if (now < 0) return cells[52].focus();
     const x = now % 8;
