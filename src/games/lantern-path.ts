@@ -66,6 +66,12 @@ export default function start(root: HTMLElement) {
     taps = 0;
     solved = false;
     hint.disabled = false;
+    const cells = levels[i].grid.join('');
+    $('#howto').textContent = /[sz]/.test(cells)
+      ? 'Green glass mirrors bounce the light and let it through too. Grey mirrors are stuck.'
+      : /[fg]/.test(cells)
+        ? 'Tap the blue mirrors to turn them. Grey mirrors are stuck.'
+        : 'Tap a mirror to turn it. Bounce the light through every lantern.';
     draw();
     say(`Level ${i + 1}. ${lanterns(levels[i].grid).length} lanterns to light.`);
   }
@@ -82,6 +88,7 @@ export default function start(root: HTMLElement) {
     const count = goals.filter((g) => lit.has(g)).length;
     if (count < goals.length) return void say(`${count} of ${goals.length} lanterns lit.`);
     solved = true;
+    draw(id); // again, now with the winning glow
     hint.disabled = true;
     const star = taps <= par;
     done[index] = Math.max(done[index] ?? 0, star ? 2 : 1);
@@ -188,6 +195,5 @@ export default function start(root: HTMLElement) {
     }
     $(`[data-id="${next}"]`, board).focus();
   });
-  $('#howto').textContent = 'Tap a mirror to turn it. Bounce the light through every lantern.';
   load(index);
 }
