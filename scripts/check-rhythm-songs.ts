@@ -1,6 +1,6 @@
 // Checks the Rhythm Road songs: the music adds up, the tune fits its chords, and the bars can be played.
 //   node scripts/check-rhythm-songs.ts
-import { chart, chord, LEVELS, perform, read } from '../src/games/rhythm-core.ts';
+import { chart, chord, fullLives, judge, LEVELS, perform, read, type Tile } from '../src/games/rhythm-core.ts';
 import { songs } from '../src/games/rhythm-songs.ts';
 
 let bad = 0;
@@ -66,6 +66,15 @@ for (const song of songs) {
     return `${level.name} ${tiles.length} (${(tiles.length / length).toFixed(1)}/s, ${holds.length} long, ${pairs} pairs, ${slides.length} slides, lanes ${share})`;
   });
   console.log(`${song.name}: ${Math.round(length)}s, notes ${low}-${high}, ${fits}/${strong} strong notes in the chord. ${counts.join(' | ')}`);
+}
+// Lives: x is a miss, o is a hit, and the number is how many stars should be left.
+const o10 = 'o'.repeat(10);
+for (const [play, left] of [['x', 5], ['xx', 4], ['xox', 5], ['xoxoxoxoxo', 5], ['xxx', 4], ['xxxx', 3], [`xx${o10.slice(1)}`, 4], [`xx${o10}`, 5], [`xxxx${o10}`, 4], [`xxxx${o10}${o10}`, 5],
+  [`xxoooooxooooo`, 4], [`xxoooooxooooooooo`, 4], [`xxoooooxoooooooooo`, 5], [`${o10}${o10}xx`, 4], [`${o10}xx${o10}xx`, 4], ['x'.repeat(10), 0]] as const) {
+  const lives = fullLives();
+  const tiles = [...play].map((k) => ({ state: k === 'x' ? 'missed' : 'hit' }) as Tile);
+  while (judge(lives, [...tiles, { state: 'coming' } as Tile]) !== undefined);
+  if (lives.stars !== left) fail(`${play} leaves ${lives.stars} stars, not ${left}`);
 }
 console.log(bad ? `${bad} problems` : 'All the songs add up');
 process.exit(bad ? 1 : 0);

@@ -1,5 +1,5 @@
-import { chart, LEVELS, onBar, PERFECT, REACH, SLACK, squares, starsFor, type Chart, type Tile } from './rhythm-core';
-import { drawRoad, LANES, place, spot, under, yOf, type Place } from './rhythm-art';
+import { chart, fullLives, judge, LEVELS, onBar, PERFECT, REACH, SLACK, squares, starsFor, type Chart, type Tile } from './rhythm-core';
+import { drawLives, drawRoad, LANES, lifeAt, place, spot, under, yOf, type Place } from './rhythm-art';
 import { listen } from './rhythm-listen';
 import { shelf, type Own } from './rhythm-shelf';
 import { songs, type Song } from './rhythm-songs';
@@ -13,7 +13,14 @@ const HOW = 'Tap the bars, best of all on the line. Hold the long ones. Slide wh
 const MAX_MINUTES = 10;
 
 type Track = { id: string; name: string; sky: [string, string]; song?: Song; own?: Own };
-interface Best { stars: number; score: number }
+interface Best { stars: number; score: number } // `stars` is the rating out of three, shown as music notes. The stars in the game are lives.
+
+/** A song's rating: up to three music notes. */
+function rating(tag: 'small' | 'p', got: number) {
+  const row = el(tag, 'notes', '♪'.repeat(got));
+  row.append(el('i', '', '♪'.repeat(3 - got)));
+  return row;
+}
 
 export default function start(root: HTMLElement) {
   const best = store.get<Record<string, Best>>('rhythm:best', {});
@@ -39,6 +46,8 @@ export default function start(root: HTMLElement) {
   let streak = 0;
   let longest = 0;
   let hits = 0;
+  let lives = fullLives();
+  let lifeChange = 0; // fades from -1 after losing a star, or from 1 after winning one back
   let count = '';
   const glow = [0, 0, 0];
   const sing = [0, 0, 0];
@@ -76,7 +85,7 @@ export default function start(root: HTMLElement) {
     list.hidden = false;
     $('#howto').textContent = mouse.matches ? `${HOW} The left, down and right arrow keys work too.` : HOW;
     const total = Object.values(best).reduce((sum, b) => sum + b.stars, 0);
-    hud(`★ ${total}`);
+    hud(`♪ ${total}`);
     const speeds = el('div', 'swap');
     speeds.setAttribute('role', 'group');
     speeds.setAttribute('aria-label', 'How hard?');
@@ -96,8 +105,8 @@ export default function start(root: HTMLElement) {
       const b = el('button', 'song');
       const got = best[bestKey(t.id)];
       b.style.setProperty('--to', t.sky[1]);
-      b.append(el('strong', '', t.name), el('span', '', about), el('small', '', '★'.repeat(got?.stars ?? 0) + '☆'.repeat(3 - (got?.stars ?? 0))));
-      b.setAttribute('aria-label', `${t.name}. ${about}. ${plural(got?.stars ?? 0, 'star')}`);
+      b.append(el('strong', '', t.name), el('span', '', about), rating('small', got?.stars ?? 0));
+      b.setAttribute('aria-label', `${t.name}. ${about}. ${got?.stars ?? 0} of 3 music notes`);
       b.addEventListener('click', () => void load(t));
       return b;
     };
@@ -123,6 +132,7 @@ export default function start(root: HTMLElement) {
     });
     list.replaceChildren(speeds, ...group('Tunes everyone knows', built.slice(0, 5)), ...group('New songs', built.slice(5)), ...group('Your own songs', [add, ...own]),
       el('p', '', 'Your own songs stay on this device. They are never sent anywhere.'));
+    speeds.after(el('p', '', 'You get five stars for each song. Miss two bars in a row and you lose one. Hit ten in a row to win one back.'));
   }
 
   async function drop(own: Own) {
@@ -191,7 +201,8 @@ export default function start(root: HTMLElement) {
     const t = track!;
     const rules = LEVELS[level];
     chartNow = t.song ? chart(t.song, rules) : { tiles: squares(t.own!.heard.notes, rules), band: [], beats: t.own!.heard.beats, length: t.own!.heard.length };
-    score = streak = longest = hits = 0;
+    score = streak = longest = hits = lifeChange = 0;
+    lives = fullLives();
     sparks = [];
     words = [];
     list.hidden = true;
@@ -411,6 +422,29 @@ export default function start(root: HTMLElement) {
   }
   document.addEventListener('visibilitychange', () => document.hidden && pause());
 
+  /** Stars lost and won back. When the last one goes, the song stops. */
+  function countLives() {
+    for (let change = judge(lives, chartNow.tiles); change !== undefined; change = judge(lives, chartNow.tiles)) {
+      if (!change) continue;
+      lifeChange = change;
+      if (change > 0 && !calm.matches) {
+        const { x, y } = lifeAt(where, lives.stars - 1);
+        for (let k = 0; k < 12; k++) sparks.push({ x, y, vx: Math.cos(k / 1.9) * 130, vy: Math.sin(k / 1.9) * 130, age: 0, fill: k % 3 ? '#ffc83d' : '#fff' });
+      }
+      say(`${change > 0 ? 'You won a star back' : 'You lost a star'}. ${plural(lives.stars, 'star')} left`);
+      if (!lives.stars) return outOfStars();
+    }
+  }
+  function outOfStars() {
+    const through = Math.min(99, Math.max(0, Math.round((heardTime() / chartNow.length) * 100)));
+    going = 'no';
+    halt();
+    popup('Out of stars!', [`You got ${through}% of the way through ${track!.name}.`, `Score ${Math.round(score)}. Your longest streak was ${longest}.`], [
+      { label: 'Try again', run: begin },
+      { label: 'Pick a song', run: showSongs },
+    ]);
+  }
+
   function finish() {
     going = 'no';
     const all = chartNow.tiles.length;
@@ -422,8 +456,9 @@ export default function start(root: HTMLElement) {
     const record = !!before && points > before.score;
     best[key] = { stars: Math.max(stars, before?.stars ?? 0), score: Math.max(points, before?.score ?? 0) };
     store.set('rhythm:best', best);
-    const row = el('p', 'stars', '★'.repeat(stars) + '☆'.repeat(3 - stars));
-    row.setAttribute('aria-label', `${stars} of 3 stars`);
+    const row = rating('p', stars);
+    row.setAttribute('role', 'img');
+    row.setAttribute('aria-label', `${stars} of 3 music notes`);
     const at = songs.findIndex((s) => s.id === t.id);
     const following = at >= 0 ? songs[(at + 1) % songs.length] : undefined;
     popup(['Good try!', 'Nice playing!', 'Great playing!', 'Superstar!'][stars], [
@@ -478,7 +513,8 @@ export default function start(root: HTMLElement) {
           if (now >= t.until!) heldToTheEnd(t);
         } else if (t.state === 'hit' && !t.hold && t.time <= now && t.time > now - dt) glow[t.lane] = sing[t.lane] = 1; // tapped early, and now it sings
       }
-      if (now >= chartNow.length && (!left || now > chartNow.length + 2)) finish();
+      countLives();
+      if (going === 'yes' && now >= chartNow.length && (!left || now > chartNow.length + 2)) finish();
     }
     const at = chartNow.beats.findLastIndex((b) => b <= now);
     const from = at < 0 ? chartNow.beats[0] - Math.ceil((chartNow.beats[0] - now) / beatLength()) * beatLength() : chartNow.beats[at];
@@ -490,6 +526,9 @@ export default function start(root: HTMLElement) {
       time: now, ahead: rules.ahead, tiles: chartNow.tiles, beats: chartNow.beats, glow, sing,
       beat: Math.min(1, Math.max(0, (now - from) / (to - from || 1))), power: power(), calm: calm.matches, keys: mouse.matches, sky: track.sky,
     });
+
+    if (going !== 'paused') lifeChange = Math.sign(lifeChange) * Math.max(0, Math.abs(lifeChange) - dt * 1.4);
+    drawLives(c, where, lives, lifeChange, calm.matches ? 0 : 1 - Math.min(1, Math.max(0, (now - from) / (to - from || 1))));
 
     sparks = sparks.filter((s) => (s.age += dt) < 0.6);
     for (const s of sparks) {

@@ -1,5 +1,5 @@
 // All the drawing for Rhythm Road: the night stage, the band of little monsters, the road and its bars.
-import { BEND, type Tile } from './rhythm-core';
+import { BEND, LIVES, type Lives, type Tile } from './rhythm-core';
 import { circle, oval } from './shared';
 
 type Ctx = CanvasRenderingContext2D;
@@ -83,6 +83,37 @@ function badge(c: Ctx, lane: number, x: number, y: number, r: number, flat: numb
     c.closePath();
   }
   c.fill();
+}
+
+/** Where each life is, along the top left. */
+export const lifeAt = (p: Place, i: number) => {
+  const r = Math.min(15, Math.max(11, p.w * 0.032));
+  return { x: 14 + r + i * r * 2.15, y: 16 + r, r };
+};
+/** The five stars. The next one to win back fills up a little with every hit. `change` fades from 1 to 0 after a star is lost or won. */
+export function drawLives(c: Ctx, p: Place, lives: Lives, change: number, pulse: number) {
+  for (let i = 0; i < LIVES.most; i++) {
+    const { x, y, r } = lifeAt(p, i);
+    const have = i < lives.stars;
+    const big = (have && i === lives.stars - 1 ? 1 + Math.max(0, change) * 0.6 : 1) * (lives.stars === 1 && !i ? 1 + pulse * 0.15 : 1);
+    badge(c, 0, x, y, r * 1.32 * big, 1, '#1b1030');
+    badge(c, 0, x, y, r * big, 1, have ? '#ffc83d' : '#6d5f96');
+    if (i !== lives.stars) continue;
+    if (lives.run) {
+      c.save();
+      c.beginPath();
+      c.rect(x - r * 1.1, y + r - 1.9 * r * (lives.run / LIVES.hits), r * 2.2, r * 2);
+      c.clip();
+      badge(c, 0, x, y, r, 1, '#ffe89b');
+      c.restore();
+    }
+    if (change < 0) {
+      // The one just lost swells and fades away
+      c.globalAlpha = -change;
+      badge(c, 0, x, y, r * (1.9 + change * 0.9), 1, '#ff5d73');
+      c.globalAlpha = 1;
+    }
+  }
 }
 
 // ---- the stage behind the road, painted once for each song and screen size

@@ -217,4 +217,27 @@ export function chart(song: Song, level: Level): Chart {
   return { tiles, band: band.sort((a, b) => a.time - b.time), beats, length };
 }
 
+/** Lives: five stars a song. Two misses in a row lose one, and ten hits in a row win one back. */
+export const LIVES = { most: 5, misses: 2, hits: 10 };
+export interface Lives { stars: number; missed: number; run: number; judged: number }
+export const fullLives = (): Lives => ({ stars: LIVES.most, missed: 0, run: 0, judged: 0 });
+/** Looks at the next bar, in the order of the song, once it has been hit or missed. Says how many stars that changed. */
+export function judge(l: Lives, tiles: Tile[]): -1 | 0 | 1 | undefined {
+  const t = tiles[l.judged];
+  if (!t || t.state === 'coming') return undefined;
+  l.judged++;
+  if (t.state === 'missed') {
+    l.run = 0;
+    if (++l.missed < LIVES.misses) return 0;
+    l.missed = 0;
+    l.stars--;
+    return -1;
+  }
+  l.missed = 0;
+  if (l.stars === LIVES.most || ++l.run < LIVES.hits) return 0;
+  l.run = 0;
+  l.stars++;
+  return 1;
+}
+
 export const starsFor = (share: number) => (share >= 0.92 ? 3 : share >= 0.75 ? 2 : share >= 0.45 ? 1 : 0);
