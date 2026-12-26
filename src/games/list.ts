@@ -14,4 +14,5 @@ export const games = [
   { slug: 'castle-chess', name: 'Castle Chess', blurb: 'Play against the computer', description: 'Play real chess against eight computer opponents, from a gentle Duckling to a fierce Dragon. Free, with no ads.' },
   { slug: 'rhythm-road', name: 'Rhythm Road', blurb: 'Tap along to the music', description: 'Tap the bars in time to ten tunes, or play along to a song you own. A free music game with no ads.' },
   { slug: 'painted-planet', name: 'Painted Planet', blurb: 'Color by number', description: 'Zoom in and color by number: 50 real photos of animals, flowers and spacecraft, from easy to expert. Free, with no ads.' },
+  { slug: 'waterslide-whoosh', name: 'Waterslide Whoosh', blurb: 'Swipe, dodge and splash', description: 'Swipe to dodge on a twisty 3D waterslide and pick the right tunnel. 25 free levels in five worlds, with no ads.' },
 ] as const;
