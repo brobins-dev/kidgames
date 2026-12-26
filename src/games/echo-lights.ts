@@ -1,4 +1,4 @@
-import { hush, speak, warmUp } from './echo-voice';
+import { hush, shoutPassIt, speak, warmUp } from './echo-voice';
 import { $, el, goHome, hearts as heartRow, hud, onKeys, play, plural, popup, popupOpen, say, shape, store } from './shared';
 
 /** The four lights. Each has its own shape and note as well as its colour, so nobody has to rely on colour alone. */
@@ -13,7 +13,7 @@ const MOST_PLAYERS = 6;
 const lightsIn = (round: number) => Math.min(5, round + 1);
 /** How long each light gets, in milliseconds. It's a little less every round, down to five lights in a second. */
 const beat = (round: number) => Math.max(200, 700 * 0.92 ** (round - 1));
-/** Time to hand the device over, after the voice says "Pass it!" */
+/** Time to hand the device over. The "Pass it!" shout takes the first 1.7 seconds. */
 const HANDOVER = 2300;
 const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
@@ -255,7 +255,8 @@ export default function start(root: HTMLElement) {
     show(first ? `Player ${now + 1} goes first` : `Pass it to Player ${now + 1}!`);
     say(sign.textContent!);
     // The first line comes straight after a tap, which is when phones allow a voice to start.
-    speak(first ? `Player ${now + 1} goes first` : 'Pass it!', !first);
+    if (first) speak(`Player ${now + 1} goes first`);
+    else void shoutPassIt();
     if (await pause(HANDOVER)) void perform();
   }
   async function outOfIt() {

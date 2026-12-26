@@ -1,9 +1,10 @@
-// The voice that says "Pass it!". It's the device's own voice if it has one, and a small recording if it doesn't.
+// The voices in Echo Lights: a recording of real people shouting "Pass it!", and the device's own voice for everything else.
 import clipFile from './pass-it.mp3?url';
 import { soundIsOn, speaker } from './shared';
 
 let clip: Promise<AudioBuffer> | undefined;
-let late = 0;
+let playing: AudioBufferSourceNode | undefined;
+let turn = 0; // goes up each time something is said or stopped
 const talker = 'speechSynthesis' in window ? speechSynthesis : undefined;
 
 /** An English voice that lives on this device. Some browsers also list voices that send the words over the internet, so skip those. */
@@ -20,35 +21,36 @@ export function warmUp() {
   clip?.catch(() => (clip = undefined));
 }
 
-async function recording() {
+/** Everyone shouts "Pass it!" */
+export async function shoutPassIt() {
+  hush();
+  if (!soundIsOn()) return;
+  warmUp();
+  const mine = turn;
   const audio = speaker();
   const sound = await clip?.catch(() => undefined);
-  if (!audio || !sound || !soundIsOn()) return;
-  const from = audio.createBufferSource();
-  from.buffer = sound;
-  from.connect(audio.destination);
-  from.start();
+  if (mine !== turn || !soundIsOn()) return; // they've moved on while it loaded
+  if (!audio || !sound) return speak('Pass it!');
+  playing = audio.createBufferSource();
+  playing.buffer = sound;
+  playing.connect(audio.destination);
+  playing.start();
 }
 
-/** Say something out loud. `spare` plays the "Pass it!" recording if the device can't talk. */
-export function speak(text: string, spare = false) {
-  if (!soundIsOn()) return;
+/** Say something in the device's own voice, if it has one. */
+export function speak(text: string) {
   const who = voice();
-  if (!talker || !who) return void (spare && recording());
+  if (!soundIsOn() || !talker || !who) return;
   hush();
   const words = new SpeechSynthesisUtterance(text);
   words.voice = who;
   words.lang = who.lang;
   words.pitch = 1.15;
-  // If it hasn't started soon, it isn't going to.
-  late = window.setTimeout(() => {
-    talker.cancel();
-    if (spare) void recording();
-  }, 700);
-  words.onstart = () => clearTimeout(late);
   talker.speak(words);
 }
 export function hush() {
-  clearTimeout(late);
+  turn++;
+  playing?.stop();
+  playing = undefined;
   if (talker?.speaking || talker?.pending) talker.cancel();
 }
