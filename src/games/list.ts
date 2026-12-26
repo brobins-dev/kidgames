@@ -13,4 +13,5 @@ export const games = [
   { slug: 'pixel-patch', name: 'Pixel Patch', blurb: 'Find the hidden picture', description: 'Use the number clues to uncover hidden pictures. 22 free puzzles with no ads.' },
   { slug: 'castle-chess', name: 'Castle Chess', blurb: 'Play against the computer', description: 'Play real chess against eight computer opponents, from a gentle Duckling to a fierce Dragon. Free, with no ads.' },
   { slug: 'rhythm-road', name: 'Rhythm Road', blurb: 'Tap along to the music', description: 'Tap the bars in time to ten tunes, or play along to a song you own. A free music game with no ads.' },
+  { slug: 'painted-planet', name: 'Painted Planet', blurb: 'Color by number', description: 'Zoom in and color by number: 50 real photos of animals, flowers and spacecraft, from easy to expert. Free, with no ads.' },
 ] as const;
