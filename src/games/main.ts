@@ -14,6 +14,7 @@ const starters: Record<string, () => Promise<{ default: (root: HTMLElement) => v
   'castle-chess': () => import('./castle-chess'),
   'rhythm-road': () => import('./rhythm-road'),
   'painted-planet': () => import('./painted-planet'),
+  'waterslide-whoosh': () => import('./waterslide-whoosh'),
 };
 const root = $('#game');
 setupSoundButton();
