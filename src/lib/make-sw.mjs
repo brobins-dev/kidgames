@@ -29,10 +29,18 @@ export default function makeServiceWorker() {
 const worker = (name, urls) => `const CACHE = ${JSON.stringify(name)};
 const FILES = ${JSON.stringify(urls)};
 
+// Files in /_astro/ get a new name whenever they change, so one that's already saved never needs downloading again.
+async function keep(cache, url) {
+  const saved = url.startsWith('/_astro/') && (await caches.match(url));
+  const file = saved || (await fetch(new Request(url, { cache: 'reload' })));
+  if (!file.ok) throw new Error(url);
+  await cache.put(url, file);
+}
+
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(CACHE)
-      .then((cache) => cache.addAll(FILES.map((url) => new Request(url, { cache: 'reload' }))))
+      .then((cache) => Promise.all(FILES.map((url) => keep(cache, url))))
       .then(() => self.skipWaiting()),
   );
 });

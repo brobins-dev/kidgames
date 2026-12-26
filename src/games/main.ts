@@ -13,6 +13,7 @@ const starters: Record<string, () => Promise<{ default: (root: HTMLElement) => v
   'pixel-patch': () => import('./pixel-patch'),
   'castle-chess': () => import('./castle-chess'),
   'rhythm-road': () => import('./rhythm-road'),
+  'painted-planet': () => import('./painted-planet'),
 };
 const root = $('#game');
 setupSoundButton();
