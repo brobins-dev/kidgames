@@ -174,7 +174,7 @@ h3 + .levels small { font-size: 0.72rem; letter-spacing: 0; }
 .players .out { background: none; box-shadow: inset 0 0 0 2px #8f80c9; color: #b9aee4; text-decoration: line-through; }
 .pads-area { grid-row: 3; width: 100%; height: 100%; container-type: size; display: grid; place-items: center; }
 .pads { position: relative; display: grid; grid-template: 1fr 1fr / 1fr 1fr; gap: 3.5%; width: min(96cqw, 96cqh, 38rem); aspect-ratio: 1; }
-.pad { position: relative; min-width: 0; min-height: 0; padding: 0; border: 0; border-radius: 27%; background: linear-gradient(var(--dim), var(--deep)); box-shadow: 0 0.5rem 0 var(--edge), 0 0.9rem 1.4rem rgb(0 0 0 / 0.35), inset 0 3px 0 rgb(255 255 255 / 0.22); touch-action: none; transition: transform 0.08s, filter 0.25s; }
+.pad { position: relative; min-width: 0; min-height: 0; padding: 0; border: 0; border-radius: 27%; background: linear-gradient(var(--dim), var(--deep)); box-shadow: 0 0.5rem 0 var(--edge), 0 0.9rem 1.4rem rgb(0 0 0 / 0.35), inset 0 3px 0 rgb(255 255 255 / 0.22); touch-action: none; -webkit-tap-highlight-color: transparent; transition: transform 0.08s, filter 0.25s; }
 .pad.blue { --dim: #2c62b8; --deep: #1d468c; --edge: #122c5c; --lit: #4fb0ff; --core: #dff1ff; }
 .pad.yellow { --dim: #b98a1c; --deep: #916708; --edge: #5b3f03; --lit: #ffcf24; --core: #fffbd6; }
 .pad.red { --dim: #b5364c; --deep: #8a2136; --edge: #561020; --lit: #ff4f66; --core: #ffe3e6; }
