@@ -5,6 +5,8 @@ import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 const SKIP = new Set(['_headers', '_redirects', 'robots.txt', '404.html', 'sw.js', 'fonts/LICENSE.txt']);
+// What Carapace adds for search engines and AI tools, and two files no page here uses. Nobody needs them offline.
+const EXTRA = /\.md$|^llms|^_astro\/(Analytics|Page)\./;
 
 export default function makeServiceWorker() {
   return {
@@ -15,7 +17,7 @@ export default function makeServiceWorker() {
         const files = readdirSync(root, { recursive: true, withFileTypes: true })
           .filter((f) => f.isFile())
           .map((f) => `${f.parentPath}/${f.name}`.replaceAll('\\', '/').replaceAll('//', '/').slice(root.length))
-          .filter((f) => !SKIP.has(f))
+          .filter((f) => !SKIP.has(f) && !EXTRA.test(f))
           .sort();
         const hash = createHash('sha256');
         for (const f of files) hash.update(f).update(readFileSync(root + f));
