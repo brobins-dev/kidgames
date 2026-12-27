@@ -19,7 +19,9 @@ const EXTRA: string[] = ['', 'M36 52H64', 'M34 45Q50 40 58 28M36 36h.1', 'M50 26
 const drawPiece = (piece: number) =>
   shape('svg', { viewBox: '0 0 100 100', 'data-piece': piece, class: `piece ${piece > 0 ? 'white' : 'black'}`, 'aria-hidden': 'true' }, ...ART[Math.abs(piece)].map((d) => shape('path', { d })), shape('path', { d: EXTRA[Math.abs(piece)], class: 'detail' }));
 
-interface Saved { moves: number[]; me: Side; level: number }
+interface Saved { moves: number[]; me: Side; level: number; hints?: number }
+
+const HINTS = 2; // for each game
 
 export default function start(root: HTMLElement) {
   const wins = store.get<Record<string, number>>('chess:wins', {});
@@ -31,7 +33,7 @@ export default function start(root: HTMLElement) {
   let picked = -1;
   let last = 0;
   let over = false;
-  let counted = false; // so taking back a winning move can't score it twice
+  let hintsLeft = HINTS;
   let hinted: number[] = [];
   let job = 0;
   let asking: 'move' | 'hint' | '' = '';
@@ -44,9 +46,10 @@ export default function start(root: HTMLElement) {
   root.querySelector('.board-area')!.before(theirs);
   tools.before(mine, record);
   button('New game', chooseGame);
-  const back = button('Take back', takeBack);
   const hint = button('Hint', () => {
     if (over || game.side !== me || asking) return;
+    if (hinted.length) return showHint(); // still the same turn, so it's free
+    if (!hintsLeft) return;
     note('Let me think…');
     ask('hint');
   });
@@ -59,11 +62,14 @@ export default function start(root: HTMLElement) {
       if (e.data.id !== job) return;
       const why = asking;
       asking = '';
+      if (over) return;
       if (why === 'hint') {
         hinted = [fromOf(e.data.move), toOf(e.data.move)];
         picked = -1;
+        hintsLeft--;
+        save();
         draw();
-        note(`Try moving the ${NAMES[Math.abs(game.board[hinted[0]])]} from ${squareName(hinted[0])} to ${squareName(hinted[1])}.`);
+        showHint();
       } else if (why === 'move') {
         const pause = Math.max(0, 450 - (performance.now() - askedAt));
         const id = job;
@@ -96,14 +102,15 @@ export default function start(root: HTMLElement) {
     $('#howto').textContent = text;
     say(text);
   };
-  const save = () => store.set('chess:game', over ? null : { moves: game.past.map((p) => p.move), me, level });
+  const showHint = () => note(`Try moving the ${NAMES[Math.abs(game.board[hinted[0]])]} from ${squareName(hinted[0])} to ${squareName(hinted[1])}. ${hintsLeft ? `You have ${hintsLeft} hint left.` : 'That was your last hint.'}`);
+  const save = () => store.set('chess:game', over ? null : { moves: game.past.map((p) => p.move), me, level, hints: hintsLeft });
 
-  function begin(newLevel: number, side: Side, moves: number[] = []) {
+  function begin(newLevel: number, side: Side, moves: number[] = [], hints = HINTS) {
     interrupt();
     // Rivals open one at a time, but a game that's already going can be finished
     level = moves.length ? newLevel : nearestOpen(wins, newLevel);
     me = side;
-    counted = false;
+    hintsLeft = hints;
     layBoard();
     game = new Chess();
     written = [];
@@ -131,7 +138,7 @@ export default function start(root: HTMLElement) {
     if (end) return finish(end);
     const check = game.inCheck();
     if (game.side === me) {
-      note(`${theirMove()}${check ? 'Check! Your king is under attack.' : `Your turn.${written.length < 4 ? ' Tap a piece to see where it can go.' : ''}`}`);
+      note(`${theirMove()}${check ? 'Check! Your king is under attack.' : `Your turn.${written.length < 4 ? ' Tap a piece to see where it can go.' : ''}${written.length ? '' : ` You get ${HINTS} hints, and no taking moves back.`}`}`);
     } else {
       note(`${check ? 'Check! ' : ''}${rivals[level].name} is thinking…`);
       ask('move');
@@ -249,10 +256,7 @@ export default function start(root: HTMLElement) {
     const rival = rivals[level];
     const won = end === 'checkmate' && game.side !== me;
     const why = { checkmate: '', stalemate: `${game.side === me ? 'You have' : `${rival.name} has`} no moves left, but the king is not in check. That is called stalemate.`, repeat: 'The same position came up three times.', fifty: 'Fifty moves went by with no pawn moves and nothing taken.', bare: 'There aren’t enough pieces left for a checkmate.' }[end] ?? '';
-    if (won && !counted) {
-      counted = true;
-      store.set('chess:wins', Object.assign(wins, { [level]: (wins[level] ?? 0) + 1 }));
-    }
+    if (won) store.set('chess:wins', Object.assign(wins, { [level]: (wins[level] ?? 0) + 1 }));
     const title = won ? 'Checkmate. You win!' : end === 'checkmate' ? `Checkmate. ${rival.name} wins` : 'It’s a draw!';
     note(title);
     draw();
@@ -262,21 +266,9 @@ export default function start(root: HTMLElement) {
     const mineNow = job;
     setTimeout(() => {
       if (mineNow !== job || !over) return;
-      popup(title, [won ? `You beat ${rival.name} in ${Math.ceil(written.length / 2)} moves. Wins against ${rival.name}: ${wins[level]}.` : end === 'checkmate' ? 'Good game. You can take back your last move to see what else you could have done.' : why],
+      popup(title, [won ? `You beat ${rival.name} in ${Math.ceil(written.length / 2)} moves. Wins against ${rival.name}: ${wins[level]}.` : end === 'checkmate' ? 'Good game. Look at the board to see how it happened.' : why],
         won && level < rivals.length - 1 ? [{ label: `Play ${rivals[level + 1].name}`, run: () => begin(level + 1, me) }, again, look] : [again, look, goHome]);
     }, 1200);
-  }
-
-  function takeBack() {
-    if (!game.past.length || popupOpen()) return;
-    interrupt();
-    // Go back to before my last move.
-    do {
-      game.undo();
-      written.pop();
-    } while (game.past.length && game.side !== me);
-    last = game.past.at(-1)?.move ?? 0;
-    next();
   }
 
   function chooseGame() {
@@ -363,8 +355,8 @@ export default function start(root: HTMLElement) {
     showTaken();
     record.textContent = written.map((w, i) => (i % 2 ? w : `${i / 2 + 1}. ${w}`)).join(' ') || 'Your moves will be written here';
     record.scrollLeft = record.scrollWidth;
-    back.disabled = !game.past.length || (game.past.length === 1 && me === -1);
-    hint.disabled = over || game.side !== me;
+    hint.textContent = hintsLeft ? `Hint (${hintsLeft} left)` : 'No hints left';
+    hint.disabled = over || game.side !== me || (!hintsLeft && !hinted.length);
     hud(`Playing ${rivals[level].name}`, `Wins ${wins[level] ?? 0}`);
   }
 
@@ -473,6 +465,6 @@ export default function start(root: HTMLElement) {
   const setup = store.get<{ level: number; me: Side }>('chess:setup', { level: 0, me: 1 });
   const saved = store.get<Saved | null>('chess:game', null);
   const safe = (n: number) => Math.min(rivals.length - 1, Math.max(0, Math.floor(n) || 0));
-  if (saved && Array.isArray(saved.moves)) begin(safe(saved.level), saved.me === -1 ? -1 : 1, saved.moves);
+  if (saved && Array.isArray(saved.moves)) begin(safe(saved.level), saved.me === -1 ? -1 : 1, saved.moves, Math.min(HINTS, safe(saved.hints ?? HINTS)));
   else begin(safe(setup.level), setup.me === -1 ? -1 : 1);
 }
