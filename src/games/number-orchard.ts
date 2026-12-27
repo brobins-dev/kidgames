@@ -1,4 +1,4 @@
-import { $, el, hud, onKeys, play, popup, popupOpen, say, store } from './shared';
+import { $, el, hud, nearestOpen, onKeys, padlock, play, popup, popupOpen, say, store, unlocked } from './shared';
 
 const BASKETS = 6;
 const APPLES = 8;
@@ -12,8 +12,8 @@ const TIMES = 3;
 const int = (low: number, high: number) => low + Math.floor(Math.random() * (high - low + 1));
 
 export default function start(root: HTMLElement) {
-  let level = Math.min(LEVELS.length - 1, Math.max(0, store.get('orchard:level', 0)));
-  const best = store.get<Record<string, number>>('orchard:best', {});
+  const best = store.get<Record<string, number>>('orchard:best', {}); // a level has one once all its baskets are full
+  let level = nearestOpen(best, Math.min(LEVELS.length - 1, Math.max(0, store.get('orchard:level', 0))));
   let harvest = store.get('orchard:harvest', 0);
   let basket = 0;
   let clean = 0;
@@ -43,11 +43,22 @@ export default function start(root: HTMLElement) {
   const tray = el('p', 'basket');
   root.append(tabs, sign, tree, tray);
 
+  function showTabs() {
+    LEVELS.forEach((l, i) => {
+      const b = tabs.children[i] as HTMLButtonElement;
+      const open = unlocked(best, i);
+      b.disabled = !open;
+      b.replaceChildren(l.name, ...(open ? [] : [padlock()]));
+      b.setAttribute('aria-pressed', String(i === level));
+      if (open) b.removeAttribute('aria-label');
+      else b.setAttribute('aria-label', `${l.name}, locked. Fill all the baskets in ${LEVELS[i - 1].name} first`);
+    });
+  }
   function newRound() {
     round++;
     basket = 0;
     clean = 0;
-    [...tabs.children].forEach((b, i) => b.setAttribute('aria-pressed', String(i === level)));
+    showTabs();
     newBasket();
   }
 
@@ -137,9 +148,10 @@ export default function start(root: HTMLElement) {
     const record = clean > (best[level] ?? -1);
     if (record) store.set('orchard:best', Object.assign(best, { [level]: clean }));
     const last = level === LEVELS.length - 1;
+    showTabs();
     const choices = [{ label: 'Pick some more', run: newRound }];
-    if (!last && clean >= BASKETS - 1)
-      choices.unshift({ label: `Try ${LEVELS[level + 1].name}`, run: () => (tabs.children[level + 1] as HTMLElement).click() });
+    // Doing well makes the next level the big button
+    if (!last) choices[clean >= BASKETS - 1 ? 'unshift' : 'push']({ label: `Try ${LEVELS[level + 1].name}`, run: () => (tabs.children[level + 1] as HTMLElement).click() });
     popup(clean === BASKETS ? 'A perfect harvest!' : 'All baskets full!', [
       `${clean} of ${BASKETS} baskets right first time. Your best on this level is ${best[level]}.`,
       `You have picked ${harvest} apples so far.`,

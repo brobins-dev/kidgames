@@ -1,17 +1,19 @@
-import { laneOf, makeLevel, NAMES, Ride, speedAt, TIPS, WORLDS, type Fork, type Happening, type Level, type Thing } from './slide-core';
+import { LANE, laneOf, makeLevel, NAMES, Ride, speedAt, TIPS, WORLDS, type Fork, type Happening, type Level, type Thing } from './slide-core';
 import { add, apply, camera, clamp, dot, ease, frame, lerp3, mix, move, Painter, rgb, sub, times, unit, type M4, type Pile, type V3 } from './slide-gl';
 import { Bendy, buildAll, CELL, drawPictures, HEAD, PLACES } from './slide-models';
 import { POOL, Track, type Spot } from './slide-track';
-import { $, el, goHome, hearts, hud, levelBook, onKeys, play, popup, popupOpen, say, soundIsOn, speaker } from './shared';
+import { $, el, goHome, hearts, hud, levelBook, onKeys, play, plural, popup, popupOpen, say, soundIsOn, speaker, store } from './shared';
 
 const COUNT = NAMES.length;
 const FAR = 230;
 const { PI, sin, cos, abs, exp } = Math;
+const NEW_MOVES = 'New moves! Swipe up to jump and down to spin. Inside a tube, swipe sideways to loop the loop.';
 
 export default function start(root: HTMLElement) {
   const book = levelBook('slide', COUNT, { names: WORLDS, size: 5 });
   const calm = matchMedia('(prefers-reduced-motion: reduce)');
   const sideways = matchMedia('(orientation: landscape)');
+  const touch = matchMedia('(pointer: coarse)').matches;
   const canvas = el('canvas');
   canvas.setAttribute('role', 'img');
   canvas.setAttribute('aria-label', 'A girl with long blonde hair riding a tube down a waterslide');
@@ -19,7 +21,7 @@ export default function start(root: HTMLElement) {
   const bar = el('div', 'way');
   const done = el('i');
   bar.append(done);
-  const clue = el('div', 'clue');
+  const clue = el('div', 'whoosh-sign');
   const clueText = el('b');
   const cluePicture = el('canvas');
   cluePicture.width = cluePicture.height = 192;
@@ -41,14 +43,14 @@ export default function start(root: HTMLElement) {
   }
   let models!: Pile;
   let body!: Pile;
-  let piles: Record<'slide' | 'roof' | 'land' | 'posts', Pile> | undefined;
+  let piles: Record<'slide' | 'roof' | 'glass' | 'land' | 'posts', Pile> | undefined;
   function sendModels() {
     models = painter.pile(mesh);
     body = painter.pile(bendy.mesh());
   }
   function sendTrack() {
     if (piles) Object.values(piles).forEach((p) => painter.drop(p));
-    piles = { slide: painter.pile(track.slide), roof: painter.pile(track.roof), land: painter.pile(track.land), posts: painter.pile(track.posts) };
+    piles = { slide: painter.pile(track.slide), roof: painter.pile(track.roof), glass: painter.pile(track.glass), land: painter.pile(track.land), posts: painter.pile(track.posts) };
   }
   const bendyPart = { from: 0, count: bendy.mesh().index.length };
 
@@ -62,7 +64,12 @@ export default function start(root: HTMLElement) {
   let since = 0; // seconds in this mode
   let goes = 0; // when to set off by itself
   let swing = PI; // where the camera is: 0 behind her, PI in front
-  let spin = 0;
+  let twist = 0; // how far round she's spun
+  let twistTo = 0;
+  let spins = 0; // the ones done on purpose
+  let inRow = 0; // loops in this tube
+  let looped = store.get('slide:looped', false);
+  let shown = store.get('slide:moves', false); // have they been told about jumping, spinning and looping?
   let wobble = 0;
   let look = 0; // the camera's place across the slide
   let sway = 0;
@@ -73,6 +80,7 @@ export default function start(root: HTMLElement) {
   let squash = 0;
   let wide = 0;
   let inTunnel = 0;
+  let inTube = 0;
   let right = true; // was it the correct tunnel?
   let entered = -99; // where the last tunnel began
   let heard = 0; // shells in a row, for the notes
@@ -94,7 +102,7 @@ export default function start(root: HTMLElement) {
     ride = new Ride(level);
     mode = 'ready';
     since = 0;
-    spin = wobble = look = sway = lift = cheer = fade = shake = squash = heard = inTunnel = 0;
+    twist = twistTo = spins = inRow = wobble = look = sway = lift = cheer = fade = shake = squash = heard = inTunnel = inTube = 0;
     entered = -99;
     swing = calm.matches ? 0 : quick ? 0.9 : PI * 0.84;
     drops.length = 0;
@@ -102,19 +110,22 @@ export default function start(root: HTMLElement) {
     shout.className = 'shout';
     done.style.transform = 'scaleX(0)';
     showScore();
-    const tip = TIPS[i];
+    // Someone who has played before hears about the new moves once
+    const tips = [!shown && i > 1 ? NEW_MOVES : '', TIPS[i] ?? ''].filter(Boolean);
+    const tip = tips.join(' ');
     const go = el('button', 'big', 'Go!');
     go.addEventListener('click', set);
-    card.replaceChildren(el('small', '', `Level ${i + 1} · ${WORLDS[level.world]}`), el('h2', '', NAMES[i]), ...(tip ? [el('p', '', tip)] : []), go);
+    card.replaceChildren(el('small', '', `Level ${i + 1} · ${WORLDS[level.world]}`), el('h2', '', NAMES[i]), ...tips.map((t) => el('p', '', t)), go);
     card.hidden = false;
     // The first time, wait for a tap. After that she just goes
-    goes = wasPlaying ? (quick ? 0.9 : tip ? 4.2 : 2.2) : Infinity;
+    goes = wasPlaying ? (quick ? 0.9 : tips.length > 1 ? 8 : tip ? 4.2 : 2.2) : Infinity;
     if (!wasPlaying) go.focus({ preventScroll: true });
-    say(`Level ${i + 1}, ${NAMES[i]}. ${tip ?? ''}`);
+    say(`Level ${i + 1}, ${NAMES[i]}. ${tip}`);
   }
   function set() {
     if (mode !== 'ready') return;
     wasPlaying = true;
+    if (!shown) store.set('slide:moves', (shown = true));
     mode = 'riding';
     since = 0;
     card.hidden = true;
@@ -143,6 +154,22 @@ export default function start(root: HTMLElement) {
     clueText.textContent = f.clue === 'arrow' ? `Go ${f.right ? where(f.right) : 'straight'}!` : f.clue === 'not' ? 'Not this one!' : f.early ? 'Remember it!' : 'Find this one!';
     clue.classList.add('on');
   }
+  /** Said on the way into a tube, until they've got the hang of it. */
+  function showLoop() {
+    const c = cluePicture.getContext('2d')!;
+    c.clearRect(0, 0, 192, 192);
+    c.lineWidth = 20;
+    c.lineCap = 'round';
+    c.strokeStyle = c.fillStyle = '#16884a';
+    c.beginPath();
+    c.arc(96, 96, 58, 2.1, 7.2);
+    c.stroke();
+    c.beginPath();
+    for (const [x, y] of [[98, 142], [150, 118], [152, 176]]) c.lineTo(x, y);
+    c.fill();
+    clueText.textContent = touch ? 'Swipe to loop!' : 'Steer to loop!';
+    clue.classList.add('on');
+  }
   const signCell = (f: Fork) => (f.clue === 'arrow' ? [CELL.left, CELL.up, CELL.right][f.right + 1] : f.shown);
 
   function happen(h: Happening) {
@@ -153,7 +180,7 @@ export default function start(root: HTMLElement) {
       sparkle(h.thing, '#ffe27a', 4);
     } else if (h.what === 'bump') {
       play([180, 130], 0.12, 'square');
-      spin = calm.matches ? 0 : 1;
+      if (!calm.matches) twistTo += 2 * PI;
       shake = 1;
       sparkle(h.thing, '#ffffff', 16);
       say(`Bump! ${ride.hearts} hearts left.`);
@@ -172,6 +199,25 @@ export default function start(root: HTMLElement) {
       play([330, 440, 587, 784], 0.08);
       call('Wheee!');
       splash(16, 5);
+    } else if (h.what === 'hop') {
+      play([294, 392, 523], 0.07);
+      splash(14, 4);
+    } else if (h.what === 'tube') {
+      inRow = 0;
+      play([262, 392, 523], 0.09, 'sine');
+      if (!looped || (index < 5 && !ride.loops)) showLoop();
+    } else if (h.what === 'open') {
+      if (!level.forks.some((f) => ride.s > f.sign && ride.s < f.s)) clue.classList.remove('on');
+      inRow = 0;
+    } else if (h.what === 'loop') {
+      whirl();
+    } else if (h.what === 'looped') {
+      inRow++;
+      if (!looped) store.set('slide:looped', (looped = true));
+      squash = 0.6;
+      splash(14, 4);
+      play([523, 659, 784, 1047].slice(0, 2 + Math.min(2, inRow)), 0.08);
+      call(['Loop-de-loop!', 'Double loop!', 'Triple loop!'][inRow - 1] ?? `${inRow} loops!`, 'yes');
     } else if (h.what === 'land') {
       play([200, 150], 0.09, 'sine');
       squash = 1;
@@ -189,7 +235,7 @@ export default function start(root: HTMLElement) {
       shake = 1;
     } else if (h.what === 'enter') {
       entered = h.fork.s;
-      look = 0;
+      look = inRow = 0;
       fade = 1;
       clue.classList.remove('on');
       if (right) {
@@ -198,7 +244,7 @@ export default function start(root: HTMLElement) {
         say('Right way!');
       } else {
         play([220, 165, 123], 0.16, 'sawtooth');
-        spin = calm.matches ? 0 : 1;
+        if (!calm.matches) twistTo += 2 * PI;
         if (ride.hearts) call('Oops, wrong tunnel!', 'no');
         say(`Wrong tunnel. ${ride.hearts} hearts left.`);
       }
@@ -233,29 +279,64 @@ export default function start(root: HTMLElement) {
       item.prepend(el('span', 'hidden-text', ok ? 'Star: ' : 'Not yet: '));
       list.append(item);
     }
+    const tricks = [[ride.loops, 'loop'], [ride.hops, 'jump'], [spins, 'spin']].filter(([n]) => n).map(([n, one]) => plural(n as number, one as string));
+    const last = tricks.pop();
+    const did = last ? [`Tricks: ${tricks.length ? `${tricks.join(', ')} and ${last}` : last}.`] : [];
     book.solve(index, stars);
     wasPlaying = true;
-    book.won(index, stars === 3 ? 'Perfect ride!' : 'You made it!', [row, list], (i) => load(i, i === index));
+    book.won(index, stars === 3 ? 'Perfect ride!' : 'You made it!', [row, list, ...did], (i) => load(i, i === index));
   }
 
   // ------------------------------------------------ steering
+  const whirl = () => {
+    play([330, 392, 494, 587, 740, 880], 0.09, 'sine');
+    clue.classList.remove('on');
+  };
+  /** Steers, and says whether that was a loop. */
   function steer(by: number) {
-    if (popupOpen()) return;
-    if (mode === 'riding' && ride.steer(by)) play([by < 0 ? 300 : 340], 0.05, 'sine');
+    if (popupOpen() || mode !== 'riding') return false;
+    const already = ride.looping;
+    const did = ride.steer(by);
+    if (did === 'lane') play([by < 0 ? 300 : 340], 0.05, 'sine');
+    else if (did && !already) whirl();
+    return did === 'loop';
   }
-  let from: { id: number; x: number; y: number; moved: boolean } | undefined;
+  function jump() {
+    if (!popupOpen() && mode === 'riding') ride.jump();
+  }
+  /** Once round on the spot. It changes nothing: it's just for fun. */
+  function twirl() {
+    if (popupOpen() || mode !== 'riding' || twistTo - twist > 2 * PI) return;
+    twistTo += 2 * PI;
+    spins++;
+    play([587, 698, 880, 698, 587], 0.06, 'sine');
+    if (ride.air) call('Air spin!', 'yes');
+    else splash(12, 3);
+  }
+  // `did` is what this swipe has done so far, so one long swipe is only one jump, spin or loop
+  let from: { id: number; x: number; y: number; moved: boolean; did: string } | undefined;
   canvas.addEventListener('pointerdown', (e) => {
     if (e.button || from) return;
     if (mode === 'ready') return void (goes !== Infinity && set());
-    from = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: false };
+    from = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: false, did: '' };
     canvas.setPointerCapture(e.pointerId);
   });
   canvas.addEventListener('pointermove', (e) => {
     if (e.pointerId !== from?.id) return;
-    // A swipe counts as soon as it's clearly sideways. Keep going for another lane
+    // A swipe counts as soon as it's clear which way it's going
     const far = e.clientX - from.x;
-    if (abs(far) < (from.moved ? 60 : 26) || abs(far) < abs(e.clientY - from.y)) return;
-    steer(Math.sign(far));
+    const down = e.clientY - from.y;
+    if (Math.max(abs(far), abs(down)) < (from.moved ? 60 : 26)) return;
+    if (abs(far) >= abs(down)) {
+      // Keep going for another lane
+      if (from.did !== 'loop') from.did = steer(Math.sign(far)) ? 'loop' : 'lane';
+    } else if (down < 0) {
+      if (from.did !== 'jump') jump();
+      from.did = 'jump';
+    } else {
+      if (from.did !== 'spin') twirl();
+      from.did = 'spin';
+    }
     from.x = e.clientX;
     from.y = e.clientY;
     from.moved = true;
@@ -271,6 +352,8 @@ export default function start(root: HTMLElement) {
     if (held) return;
     if (key === 'left' || key === 'right') steer(key === 'left' ? -1 : 1);
     else if (key === 'go' && mode === 'ready') set();
+    else if (key === 'up' || key === 'go') jump();
+    else if (key === 'down') twirl();
   });
   document.addEventListener('visibilitychange', () => {
     if (document.hidden && mode === 'riding' && !popupOpen())
@@ -318,7 +401,7 @@ export default function start(root: HTMLElement) {
   let her: Spot = { at: [0, 0, 0], right: [1, 0, 0], up: [0, 1, 0], back: [0, 0, 1] };
   /** Where she is, whichever part of the level this is. */
   function place(): Spot {
-    if (mode === 'riding' || mode === 'ready' || !(ride.s >= level.length)) return track.spot(ride.s, ride.u, ride.y);
+    if (mode === 'riding' || mode === 'ready' || !(ride.s >= level.length)) return track.spot(ride.s, ride.across, ride.y);
     // Off the end, up, and into the pool
     const t = since;
     const far = POOL * (1 - exp(-t * 1.7));
@@ -354,14 +437,17 @@ export default function start(root: HTMLElement) {
     her = place();
 
     const drift = (ride.u - before) / dt;
-    sway += (clamp(-drift * 0.16, -0.75, 0.75) - sway) * Math.min(1, dt * 9);
+    const turning = twist < twistTo ? clamp((twistTo - twist) * 6, 2.6, 10) : 0;
+    twist = Math.min(twistTo, twist + turning * dt);
+    if (twist && twist === twistTo) twist = twistTo = 0;
+    sway += (clamp(-drift * 0.16 - ride.looping * 0.6 - turning * 0.06, -0.75, 0.75) - sway) * Math.min(1, dt * 9);
     lift += ((ride.air ? clamp((ride.air - 0.3) * 1.3, -0.3, 0.8) : 0) - lift) * Math.min(1, dt * 8);
-    cheer += ((ride.air || mode === 'ending' ? 1 : 0) - cheer) * Math.min(1, dt * 9);
+    cheer += ((ride.air || ride.looping || mode === 'ending' ? 1 : 0) - cheer) * Math.min(1, dt * 9);
     if (mode === 'riding') swing *= exp(-dt * 4.5);
     else if (mode === 'ending' && !calm.matches) swing += (PI * 0.86 - swing) * Math.min(1, dt * 1.9);
     look += (ride.u - look) * Math.min(1, dt * 9);
-    wobble += (clamp(drift * 0.09, -0.42, 0.42) - wobble) * Math.min(1, dt * 11);
-    spin = Math.max(0, spin - dt * 1.25);
+    wobble += (clamp(drift * 0.09 + ride.looping * 0.4, -0.42, 0.42) - wobble) * Math.min(1, dt * 11);
+    inTube += ((mode === 'riding' && level.tubes.some((t) => ride.s > t.s - 3 && ride.s < t.end - 1) ? 1 : 0) - inTube) * Math.min(1, dt * 5);
     shake = Math.max(0, shake - dt * 2.4);
     squash = Math.max(0, squash - dt * 4);
     fade = Math.max(0, fade - dt * (fade > 0.75 ? 2 : 3.2));
@@ -382,7 +468,7 @@ export default function start(root: HTMLElement) {
         drop(add(add(add(her.at, her.right, k * (0.7 + Math.random() * 0.2)), her.back, near(1.3)), her.up, 0.12), add(add([near(0.8), near(0.8), near(0.8)], her.up, 1.2 + Math.random() * 2), add([0, 0, 0], her.back, -ride.speed * 0.62), 1).map((v, i) => v + her.right[i] * k * 1.4) as V3, 0.05 + Math.random() * 0.09, WHITE, 0.55);
       }
     }
-    water(mode === 'riding' ? (ride.air ? 0.02 : 0.05 + 0.05 * wide) : mode === 'ending' ? 0.03 : 0.012, 420 + wide * 900 + inTunnel * 500);
+    water(mode === 'riding' ? (ride.air ? 0.02 : 0.05 + 0.05 * wide) : mode === 'ending' ? 0.03 : 0.012, 420 + wide * 900 + Math.max(inTunnel, inTube) * 500);
   }
 
   // ------------------------------------------------ drawing
@@ -409,20 +495,23 @@ export default function start(root: HTMLElement) {
     const phone = clamp((tall - 0.75) / 1);
 
     // Behind her and a little above, sliding round to the front to say hello
-    const back = 4.5 + phone * 1.7 + wide * 0.7;
+    const closed = Math.max(inTunnel, inTube); // under a roof, look up a bit more, to see right round it
+    const back = 4.5 + phone * 1.7 + wide * 0.7 + closed * (1.3 - phone * 0.8);
     const inside = entered > 0 && ride.s >= entered && mode === 'riding';
     const from = inside && s - back < entered + 0.4 ? entered + 0.4 : s - back;
     const behind = track.spot(from, look * 0.72, 0);
-    const high = mix(2.75 + phone * 0.35, 2.3, inTunnel);
-    const chase = sub(add(behind.at, lerp3(behind.up, [0, 1, 0], 0.5), high), her.at);
+    const high = mix(2.75 + phone * 0.35, 2.15, closed);
+    // The camera stays low in the tube while she goes round it
+    const base = ride.looping ? track.spot(s, ride.u) : her;
+    const chase = sub(add(behind.at, lerp3(behind.up, [0, 1, 0], 0.5), high), base.at);
     const round = mode === 'riding' && swing < 0.004 ? 0 : swing;
-    const flat: V3 = add([0, 0, 0], add(her.right, [0, 1, 0], -her.right[1]), 1);
-    const [px, pz] = [dot(chase, flat), dot(chase, her.back)];
+    const flat: V3 = add([0, 0, 0], add(base.right, [0, 1, 0], -base.right[1]), 1);
+    const [px, pz] = [dot(chase, flat), dot(chase, base.back)];
     const front = (1 - cos(round)) / 2;
     const closer = mix(1, mode === 'ready' ? 0.82 - phone * 0.08 : 0.86 + phone * 0.12, front);
-    const turned = add(add([0, chase[1] * mix(1, 0.62, front), 0], flat, (px * cos(round) + pz * sin(round)) * closer), her.back, (pz * cos(round) - px * sin(round)) * closer);
-    let eye = add(her.at, round ? turned : chase);
-    const ahead = track.spot(Math.min(s + 8, level.length + POOL + 8), look * 0.45, 0.7);
+    const turned = add(add([0, chase[1] * mix(1, 0.62, front), 0], flat, (px * cos(round) + pz * sin(round)) * closer), base.back, (pz * cos(round) - px * sin(round)) * closer);
+    let eye = add(base.at, round ? turned : chase);
+    const ahead = track.spot(Math.min(s + 8, level.length + POOL + 8), look * 0.45, 0.7 + closed * (1.7 - phone * 0.5) + ride.y * 0.25);
     let hello = add(her.at, [0, 0.85, 0]);
     if (mode === 'ready') hello = sideways.matches ? add(hello, her.right, -0.95) : add(hello, [0, -0.8, 0]); // clear of the card
     const target = lerp3(ahead.at, hello, ease(0, 0.6, front));
@@ -430,7 +519,9 @@ export default function start(root: HTMLElement) {
     const shape = w / h;
     // Tall phones need a wider view to see all three lanes
     const angle = 2 * Math.atan(Math.max(Math.tan(0.46 + (calm.matches ? 0 : wide * 0.07)), 0.47 / shape));
-    const cam = camera(eye, target, unit(lerp3([0, 1, 0], behind.up, calm.matches ? 0 : 0.55 * (1 - front))), angle, shape);
+    // Tip over a little with her as she goes round
+    const tip = calm.matches ? 0 : sin(ride.round * LANE) * 0.22 * inTube;
+    const cam = camera(eye, target, unit(add(lerp3([0, 1, 0], behind.up, calm.matches ? 0 : 0.55 * (1 - front)), behind.right, -tip)), angle, shape);
     const seen = (at: V3, room = 6) => {
       const x = apply(cam.view, at);
       const deep = cam.view[3] * at[0] + cam.view[7] * at[1] + cam.view[11] * at[2] + cam.view[15];
@@ -452,7 +543,7 @@ export default function start(root: HTMLElement) {
     } else painter.start('land', piles.land);
     if (level.length + POOL - s < FAR) painter.draw(track.pool);
     const lane = track.shape(s).w;
-    painter.start('slide', piles.slide, { me: [ride.u, s, ride.air || mode === 'ending' || mode === 'done' ? 0 : 1, lane] });
+    painter.start('slide', piles.slide, { me: [ride.across, s, ride.air || mode === 'ending' || mode === 'done' ? 0 : 1, lane] });
     const all = track.slide.index.length / track.slideRing;
     const first = clamp(Math.floor(s - track.slideFrom - (front > 0.2 ? 60 : 12)), 0, all - 1);
     const last = clamp(Math.ceil(s - track.slideFrom + FAR), first + 1, all);
@@ -470,6 +561,7 @@ export default function start(root: HTMLElement) {
       shadows.push([times(matrix({ ...on, at: add(on.at, on.up, 0.035) }), move(0, 0, 0, 0, 0, 0, size, (size * size * 0.88 * h) / (w * w), size)), dark]);
     };
     const signs: [number, M4][] = [];
+    const arrows: typeof signs = [];
     const mouths: M4[] = [];
     const ramps: M4[] = [];
     const bubbles: [M4, number][] = [];
@@ -486,6 +578,9 @@ export default function start(root: HTMLElement) {
       painter.draw(parts.finish, matrix(track.frame(level.length)));
       painter.draw(parts.pool, matrix(track.frame(level.length + POOL)));
     }
+    for (const t of level.tubes) for (const at of [t.s, t.end]) if (at > s - 8 && at < s + FAR) painter.draw(parts['hoop' + level.world], matrix(track.frame(at)));
+    // An arrow on the wall shows where to loop, and which way the shells go
+    for (const l of level.loops) if (l.s > s - 6 && l.s < s + 60 && !(level.forks[ride.fork]?.s < l.s)) arrows.push([l.way < 0 ? CELL.left : CELL.right, times(matrix(track.spot(l.s + 2, l.way * 1.15, 0.1)), move(0, 0, 0, -PI / 2, 0, 0, 1.5, 2.8, 1))]);
     for (const f of level.forks) {
       if (f.sign > s - 8 && f.sign < s + 170) {
         const m = matrix(track.frame(f.sign));
@@ -532,7 +627,7 @@ export default function start(root: HTMLElement) {
         ramps.push(m);
       } else {
         const on = stand(thing.s, thing.lane, thing.y);
-        if (!thing.y) shadow(on, 0.9, 0.7, thing.s);
+        if (!thing.y && !thing.way) shadow(on, 0.9, 0.7, thing.s);
         const m = times(matrix(on), move(0, 0.55 + sin(clock * 4 + thing.s) * 0.05, 0, 0, thing.kind === 'shell' ? clock * 3 + thing.s * 0.4 : clock * 1.6, 0, thing.kind === 'magnet' ? 1.5 : 1));
         if (thing.kind === 'bubble') {
           bubbles.push([times(matrix(on), move(0, 0.75 + sin(clock * 3) * 0.08, 0, 0, 0, 0, 0.55)), 1]);
@@ -545,13 +640,12 @@ export default function start(root: HTMLElement) {
     }
 
     // Her
-    const under = ride.y > 0.02 && mode === 'riding' ? stand(ride.s, ride.u) : her;
+    const under = ride.y > 0.02 && mode === 'riding' ? stand(ride.s, ride.across) : her;
     shadow(under, 2.5 - ride.y * 0.35, 1 - ride.y * 0.22);
     const upright: Spot = ride.air ? { ...her, up: unit(lerp3(her.up, [0, 1, 0], 0.4 * sin(ride.air * PI))) } : her;
     const hop = ride.air ? cos(ride.air * PI) * 0.32 : 0;
     const float = mode === 'riding' ? sin(clock * 11) * 0.018 * (ride.air ? 0 : 1) : sin(clock * 2.2) * 0.03;
-    const turn = spin ? ease(0, 1, 1 - spin) * 2 * PI : 0;
-    const me = times(matrix(upright), move(0, float + 0.02, 0, hop + sin(clock * 5) * 0.012, turn - wobble * 0.75, -wobble * 0.55, 1.06 + squash * 0.05, 1.06 - squash * 0.14, 1.06 + squash * 0.05));
+    const me = times(matrix(upright), move(0, float + 0.02, 0, hop + sin(clock * 5) * 0.012, twist - wobble * 0.75, -wobble * 0.55, 1.06 + squash * 0.05, 1.06 - squash * 0.14, 1.06 + squash * 0.05));
     // Blinks while she can't be bumped again
     const pale = ride.safe && mode === 'riding' && Math.floor(clock * 9) % 2 ? 0.38 : 0;
     const tint = [1, 1, 1, pale];
@@ -571,6 +665,9 @@ export default function start(root: HTMLElement) {
     painter.start('picture', models);
     for (const [m, dark] of shadows) painter.draw(parts.pad, m, { strength: dark });
     for (const m of ramps) painter.draw(parts.chevrons, m, { strength: 1 });
+    for (const [cell, m] of arrows) painter.draw(parts['card' + cell], m, { strength: 0.9 });
+    painter.start('tube', piles.glass);
+    for (const t of track.tubes) if (t.end > s - 12 && t.s < s + FAR) painter.draw(t);
     painter.start('falls', models);
     for (const m of mouths) painter.draw(parts.falls, m);
     painter.start('picture', models);
@@ -631,6 +728,6 @@ export default function start(root: HTMLElement) {
   sendModels();
   load(index);
   requestAnimationFrame(tick);
-  $('#howto').textContent = matchMedia('(pointer: coarse)').matches ? 'Swipe left or right to steer. Find the right tunnel!' : 'Press the left and right arrow keys, or drag sideways, to steer.';
+  $('#howto').textContent = touch ? 'Swipe sideways to steer, up to jump, down to spin. In a tube, swipe to loop!' : 'Arrow keys: left and right steer, up jumps, down spins. In a tube, steer to loop!';
 }
 const PICTURE_NAMES = ['fish', 'turtle', 'star', 'crab', 'whale', 'octopus'];

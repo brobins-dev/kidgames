@@ -182,6 +182,15 @@ export function puzzleFrame(root: HTMLElement) {
   return { board, tools, button };
 }
 
+/** A level opens when the one before it has been finished. Anything already finished stays open. */
+export const unlocked = (done: Record<string, unknown>, i: number) => i <= 0 || done[i] !== undefined || done[i - 1] !== undefined;
+/** The nearest open level, counting back from this one. */
+export const nearestOpen = (done: Record<string, unknown>, i: number) => {
+  while (!unlocked(done, i)) i--;
+  return Math.max(0, i);
+};
+export const padlock = () => shape('svg', { viewBox: '0 0 20 20', class: 'padlock', 'aria-hidden': 'true' }, shape('path', { d: 'M6.2 9V6.5a3.8 3.8 0 0 1 7.6 0V9', fill: 'none', stroke: 'currentColor', 'stroke-width': 2.2 }), shape('rect', { x: 3.5, y: 8.6, width: 13, height: 9.4, rx: 2.2, fill: 'currentColor' }));
+
 export const threeStars = (got: number) => '★'.repeat(got) + '☆'.repeat(3 - got);
 /** Remembers which level comes next, and which are solved (1) or solved with a star (2).
  * With `groups`, levels are listed under those names, `size` to each, and are worth one to three stars instead. */
@@ -192,7 +201,7 @@ export function levelBook(game: string, count: number, groups?: { names: string[
   const done = groups ? store.get<Record<string, number>>(key, Object.fromEntries(Object.entries(single).map(([i, s]) => [i, s === 2 ? 3 : 1]))) : single;
   return {
     done,
-    first: Math.min(count - 1, Math.max(0, store.get(`${game}:level`, 0))),
+    first: nearestOpen(done, Math.min(count - 1, Math.max(0, store.get(`${game}:level`, 0)))),
     open: (i: number) => store.set(`${game}:level`, i),
     solve(i: number, star: boolean | number) {
       done[i] = Math.max(done[i] ?? 0, typeof star === 'number' ? star : star ? 2 : 1);
@@ -207,9 +216,13 @@ export function levelBook(game: string, count: number, groups?: { names: string[
       for (let i = 0; i < count; i++) {
         if (groups && i % groups.size === 0) all.append(el('h3', '', groups.names[i / groups.size]), (list = el('div', 'levels')));
         const state = done[i] ?? 0;
-        const b = el('button', state ? 'done' : '', String(i + 1));
-        b.append(el('small', '', groups ? threeStars(state) : state === 2 ? '★' : state ? '✓' : ' '));
-        b.setAttribute('aria-label', `Level ${i + 1}${groups ? (state ? `, ${state} of 3 stars` : '') : state === 2 ? ', star' : state ? ', solved' : ''}`);
+        const open = unlocked(done, i);
+        const b = el('button', state ? 'done' : open ? '' : 'locked', String(i + 1));
+        b.disabled = !open;
+        const mark = el('small', '', !open ? '' : groups ? threeStars(state) : state === 2 ? '★' : state ? '✓' : ' ');
+        if (!open) mark.append(padlock());
+        b.append(mark);
+        b.setAttribute('aria-label', `Level ${i + 1}${!open ? ', locked' : groups ? (state ? `, ${state} of 3 stars` : '') : state === 2 ? ', star' : state ? ', solved' : ''}`);
         if (i === current) b.setAttribute('aria-current', 'true');
         b.addEventListener('click', () => {
           $<HTMLDialogElement>('#popup').close();
@@ -217,7 +230,8 @@ export function levelBook(game: string, count: number, groups?: { names: string[
         });
         list.append(b);
       }
-      popup('Pick a level', [about, all], [{ label: 'Back to the game', run: () => {} }]);
+      const shut = !Array.from({ length: count }, (_, i) => i).every((i) => unlocked(done, i));
+      popup('Pick a level', [shut ? `${about} Finish a level to unlock the next one.` : about, all], [{ label: 'Back to the game', run: () => {} }]);
       if (!groups) return;
       // It's a long list, so open it at the level being played.
       const here = $('[aria-current]', all);

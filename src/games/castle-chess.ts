@@ -1,6 +1,6 @@
 import { Chess, fromOf, isCastle, promoOf, squareName, takenAt, toOf, type Side } from './chess-core';
 import { rivals } from './chess-brain';
-import { $, el, goHome, hud, onKeys, play, popup, popupOpen, puzzleFrame, say, shape, store } from './shared';
+import { $, el, goHome, hud, nearestOpen, onKeys, padlock, play, popup, popupOpen, puzzleFrame, say, shape, store, unlocked } from './shared';
 
 const NAMES = ['', 'pawn', 'knight', 'bishop', 'rook', 'queen', 'king'];
 const WORTH = [0, 1, 3, 3, 5, 9, 0];
@@ -100,7 +100,8 @@ export default function start(root: HTMLElement) {
 
   function begin(newLevel: number, side: Side, moves: number[] = []) {
     interrupt();
-    level = newLevel;
+    // Rivals open one at a time, but a game that's already going can be finished
+    level = moves.length ? newLevel : nearestOpen(wins, newLevel);
     me = side;
     counted = false;
     layBoard();
@@ -256,7 +257,7 @@ export default function start(root: HTMLElement) {
     note(title);
     draw();
     play(won ? [523, 659, 784, 1047] : [440, 392, 349], 0.16);
-    const again = { label: 'Play again', run: () => begin(level, me) };
+    const again = unlocked(wins, level) ? { label: 'Play again', run: () => begin(level, me) } : { label: 'New game', run: () => queueMicrotask(chooseGame) };
     const look = { label: 'Look at the board', run: () => {} };
     const mineNow = job;
     setTimeout(() => {
@@ -298,7 +299,11 @@ export default function start(root: HTMLElement) {
     const list = el('div', 'rivals');
     rivals.forEach((r, i) => {
       const b = el('button', '');
-      b.append(el('strong', '', `${i + 1}. ${r.name}`), el('span', '', r.about), el('small', '', wins[i] ? `★ ${wins[i]}` : ''));
+      const open = unlocked(wins, i);
+      const mark = el('small', '', wins[i] ? `★ ${wins[i]}` : '');
+      if (!open) mark.append(padlock());
+      b.disabled = !open;
+      b.append(el('strong', '', `${i + 1}. ${r.name}`), el('span', '', open ? r.about : `Beat ${rivals[i - 1].name} to unlock`), mark);
       if (wins[i]) b.setAttribute('aria-label', `${r.name}. ${r.about}. ${wins[i]} wins`);
       if (i === level) b.setAttribute('aria-current', 'true');
       b.addEventListener('click', () => {
@@ -465,7 +470,7 @@ export default function start(root: HTMLElement) {
   });
 
   hire();
-  const setup = store.get<{ level: number; me: Side }>('chess:setup', { level: 1, me: 1 });
+  const setup = store.get<{ level: number; me: Side }>('chess:setup', { level: 0, me: 1 });
   const saved = store.get<Saved | null>('chess:game', null);
   const safe = (n: number) => Math.min(rivals.length - 1, Math.max(0, Math.floor(n) || 0));
   if (saved && Array.isArray(saved.moves)) begin(safe(saved.level), saved.me === -1 ? -1 : 1, saved.moves);

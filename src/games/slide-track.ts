@@ -7,7 +7,7 @@ const { sin, cos } = Math;
 const BEFORE = 260;
 const AFTER = 400;
 const WIDE = 1.75; // from one lane to the next
-const ROUND = WIDE / sin(LANE); // the slide is part of a circle this big
+export const ROUND = WIDE / sin(LANE); // the slide is part of a circle this big
 const DEEP = ROUND * (1 - cos(LANE));
 const DROP = 9; // from the slide to the ground
 export const POOL = 15; // from the end of the slide to the middle of the pool
@@ -35,6 +35,7 @@ export class Track {
   props: Prop[] = [];
   slide = new Mesh();
   roof = new Mesh();
+  glass = new Mesh();
   land = new Mesh();
   posts = new Mesh();
   /** Where in the piles each metre is, so only the part in view gets drawn. */
@@ -42,6 +43,7 @@ export class Track {
   slideFrom = -2;
   landRow = 0;
   roofs: (Part & { s: number; end: number })[] = [];
+  tubes: (Part & { s: number; end: number })[] = [];
   postParts: (Part & { s: number })[] = [];
   pool: Part = { from: 0, count: 0 };
   private p: V3[] = [];
@@ -113,6 +115,28 @@ export class Track {
     return f.s + speedAt(this.level, f.s) * TUNNEL;
   }
 
+  /** Closes the slide over the top, all the way from one place to another. */
+  private cover(m: Mesh, from: number, end: number, colour: (s: number) => V3) {
+    const start = m.index.length;
+    const steps = Math.ceil(end - from);
+    const first = m.data.length / 12;
+    for (let i = 0; i <= steps; i++) {
+      const s = Math.min(end, from + i);
+      const { at, right, up } = this.frame(s);
+      const c = colour(s);
+      for (let j = 0; j <= 16; j++) {
+        const a = mix(1.3, 2 * Math.PI - 1.3, j / 16);
+        const n: V3 = [-sin(a) * right[0] + cos(a) * up[0], -sin(a) * right[1] + cos(a) * up[1], -sin(a) * right[2] + cos(a) * up[2]];
+        m.data.push(...add(add(at, up, ROUND), n, -ROUND), ...n, a, s, ...c, 0.2);
+        if (i && j) {
+          const k = first + i * 17 + j;
+          m.index.push(k - 18, k - 17, k - 1, k - 17, k, k - 1);
+        }
+      }
+    }
+    return { s: from, end, from: start, count: m.index.length - start };
+  }
+
   private buildSlide(place: (typeof PLACES)[number]) {
     const { level, slide, roof } = this;
     const across = 18;
@@ -151,26 +175,14 @@ export class Track {
     this.slideRing = (row - 1) * 6;
 
     level.forks.forEach((f, n) => {
-      const from = roof.index.length;
-      const end = this.tunnel(n);
-      const steps = Math.ceil(end - f.s);
-      const c = rgb(place.tunnel);
-      const first = roof.data.length / 12;
-      for (let i = 0; i <= steps; i++) {
-        const s = Math.max(f.s + 0.02, Math.min(end, f.s + i));
-        const { at, right, up } = this.frame(s);
-        for (let j = 0; j <= 16; j++) {
-          const a = mix(1.3, 2 * Math.PI - 1.3, j / 16);
-          const n: V3 = [-sin(a) * right[0] + cos(a) * up[0], -sin(a) * right[1] + cos(a) * up[1], -sin(a) * right[2] + cos(a) * up[2]];
-          put(roof, add(add(at, up, ROUND), n, -ROUND), n, a, s, c);
-          if (i && j) {
-            const k = first + i * 17 + j;
-            roof.index.push(k - 18, k - 17, k - 1, k - 17, k, k - 1);
-          }
-        }
-      }
-      this.roofs.push({ s: f.s, end, from, count: roof.index.length - from });
+      this.roofs.push(this.cover(roof, f.s + 0.02, this.tunnel(n), () => rgb(place.tunnel)));
     });
+    // Clear tubes, tinted a new colour every few metres
+    const tints = place.confetti.map(rgb);
+    for (const t of level.tubes) this.tubes.push(this.cover(this.glass, t.s, t.end, (s) => {
+      const k = Math.max(0, (s - t.s) / 9);
+      return lerp3(tints[Math.floor(k) % tints.length], tints[(Math.floor(k) + 1) % tints.length], ease(0.6, 1, k % 1));
+    }));
   }
 
   private buildLand(place: (typeof PLACES)[number], r: () => number) {
