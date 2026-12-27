@@ -231,6 +231,18 @@ void main() {
   c = mix(c, glow * 1.5, (ring * .95 + spark * .5) * mix(.25, 1., tunnel));
   gl_FragColor = far(c, 1.);
 }`;
+// A clear tube: tinted, brighter at the edges, with solid bands and water running round it
+const TUBE = LIGHT + `
+void main() {
+  vec3 v = toEye(), n = face(v);
+  float s = U.y, r = 1. - abs(dot(n, v));
+  float band = smoothstep(.09, .07, abs(fract(s / 9.) - .5));
+  float seam = smoothstep(.03, .02, abs(fract(s / 3.) - .5)) * .35;
+  float wet = smoothstep(.62, .8, texture2D(specks, vec2(U.x * .3, s * .05 - time * .3)).g);
+  vec3 c = lit(mix(C.rgb, vec3(1.), band * .1), n, v, .45);
+  c = mix(c, vec3(1.), wet * .5 * (1. - band) + r * r * .25);
+  gl_FragColor = far(c, clamp(.17 + r * r * .3 + seam + wet * .22 + band * .72, 0., .95));
+}`;
 // Land and sea. U.x is how much of it is water
 const LAND = LIGHT + `
 uniform vec3 water;
@@ -312,7 +324,7 @@ export type Look = { [name: string]: number | number[] | Float32Array };
 export interface Part { from: number; count: number }
 /** A pile of shapes, kept on the graphics chip. */
 export interface Pile { corners: WebGLBuffer; index: WebGLBuffer }
-type Kind = 'solid' | 'slide' | 'roof' | 'land' | 'picture' | 'falls';
+type Kind = 'solid' | 'slide' | 'roof' | 'tube' | 'land' | 'picture' | 'falls';
 
 /** Everything that has to be made again if the device takes the graphics chip away for a while. */
 export class Painter {
@@ -350,7 +362,7 @@ export class Painter {
       }
       return { it, spot };
     };
-    this.kinds = { solid: make(CORNER, SOLID), slide: make(CORNER, SLIDE), roof: make(CORNER, ROOF), land: make(CORNER, LAND), picture: make(CORNER, PICTURE), falls: make(CORNER, FALLS), sky: make(SKY, HEAVEN), spray: make(DROP, SPRAY) };
+    this.kinds = { solid: make(CORNER, SOLID), slide: make(CORNER, SLIDE), roof: make(CORNER, ROOF), tube: make(CORNER, TUBE), land: make(CORNER, LAND), picture: make(CORNER, PICTURE), falls: make(CORNER, FALLS), sky: make(SKY, HEAVEN), spray: make(DROP, SPRAY) };
     this.square = gl.createBuffer()!;
     gl.bindBuffer(gl.ARRAY_BUFFER, this.square);
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);

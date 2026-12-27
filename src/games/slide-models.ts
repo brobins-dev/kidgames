@@ -467,6 +467,8 @@ export function buildAll(): { mesh: Mesh; parts: Things } {
   make('bumper', () => {
     m.ball(0, 0.8, 0.1, 1.0, 1.1, 0.7, stripes(8, '#ff5d5d', '#ffffff'), 0.4, 32);
   });
+  // The way in and out of a clear tube. The slide is a circle 2.44 across the middle
+  PLACES.forEach((p, i) => make('hoop' + i, () => m.at(0, 2.44, 0, PI / 2).ring(0, 0, 0, 2.62, 0.24, stripes(20, p.confetti[0], p.confetti[1]), 0.4, 60, 12)));
   const wall = (n: number, draw: () => void) => make('wall' + n, draw);
   wall(0, () => {
     m.brick(0, 2.2, -0.9, 13, 5.6, 1.4, '#f2cd80', 0.05, 0.1);
